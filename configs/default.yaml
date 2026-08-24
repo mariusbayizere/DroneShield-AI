@@ -1,0 +1,81 @@
+# Default configuration for DroneShield-AI.
+# Shared across RF / acoustic / visual / fusion modules so none of them
+# hardcode paths, sample rates, or thresholds.
+
+project:
+  name: droneshield-ai
+  # SQLite-backed local MLflow store (mlflow>=3 deprecated the plain
+  # filesystem './mlruns' backend). Still 100% local, no cloud dependency.
+  mlflow_tracking_uri: "sqlite:///mlflow.db"
+  mlflow_experiment: "droneshield-ai"
+
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_sim: "data/sim"
+  weights: "weights"
+
+rf:
+  sample_rate_hz: 40000000 # 40 MSPS, placeholder until DroneRF specifics confirmed in Phase 1
+  bands_mhz: [433, 900, 2400, 5800]
+  stft:
+    n_fft: 256
+    window: "hann"
+    hop_length: 128 # 50% overlap
+  model:
+    conv_filters: [32, 64, 128]
+    kernel_size: 3
+    dropout: 0.3
+  weights_path: "weights/rf_cnn.pt"
+
+acoustic:
+  sample_rate_hz: 16000
+  mic_array:
+    geometry: "tetrahedral"
+    num_mics: 4
+  log_mel:
+    n_mels: 128
+    window_ms: 25
+    hop_ms: 10
+  mfcc:
+    n_mfcc: 40
+  classes: ["No_UAV", "Single_UAV", "Multiple_UAVs"]
+  weights_path: "weights/acoustic_resnet18.pt"
+
+visual:
+  model_name: "yolov8n"
+  input_size: 640
+  conf_threshold: 0.25
+  weights_path: "weights/visual_yolov8n.pt"
+
+fusion:
+  weights:
+    alpha_rf: 0.35
+    beta_acoustic: 0.25
+    gamma_visual: 0.30
+    delta_context: 0.10
+  window_ms: 500 # sliding fusion window for async modality arrivals
+
+alert:
+  thresholds:
+    baseline_max: 0.25
+    elevated_max: 0.45
+    high_max: 0.65
+    critical_max: 0.85
+    # >= critical_max is SWARM_CRITICAL
+
+bice:
+  window_steps: 300 # 30s @ 10Hz
+  sample_rate_hz: 10
+  hidden_size: 128
+  num_layers: 2
+  attention_heads: 8
+  horizons_s: [30, 60, 120]
+  lambda_traj: 0.4
+
+gnnsim:
+  edge_radius_m: 500
+  gat_layers: 3
+  gat_heads: 8
+  lstm_hidden_size: 256
+  temporal_window_s: 120

@@ -1,0 +1,13 @@
+# Pip fallback for environments without Poetry.
+# Phase-specific extras (ultralytics, torch_geometric, optuna,
+# pyroomacoustics, hydra-core, fastapi, etc.) are added as later phases
+# introduce them, per the project's "ask before installing" rule.
+numpy
+scipy
+pandas
+pydantic>=2
+pyyaml
+torch
+torchvision
+mlflow
+pytest

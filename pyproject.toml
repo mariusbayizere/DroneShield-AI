@@ -1,0 +1,37 @@
+[project]
+name = "droneshield-ai"
+version = "0.1.0"
+description = "Multi-modal drone detection: RF + acoustic + visual sensor fusion, behavioral intent classification, and swarm-formation analysis."
+authors = [{ name = "Marius Bayizere" }]
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.11,<4.0"
+dependencies = [
+  "numpy",
+  "scipy",
+  "pandas",
+  "pydantic>=2",
+  "pyyaml",
+  "torch",
+  "torchvision",
+  "mlflow",
+]
+
+[tool.poetry]
+packages = [{ include = "src" }]
+
+[tool.poetry.group.dev.dependencies]
+pytest = "*"
+
+# Phase-specific dependencies are added to their own optional groups as each
+# phase lands, per the project's "ask before installing" rule:
+#   torchaudio, torch_geometric, optuna, ultralytics, pyroomacoustics,
+#   hydra-core, fastapi, uvicorn, streamlit, pyrtlsdr
+
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

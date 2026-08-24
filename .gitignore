@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# MLflow local tracking store
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Data (never committed -- see data/*/README.md for how to obtain it)
+data/raw/*
+data/processed/*
+data/sim/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/sim/.gitkeep
+
+# Model weights (large binaries -- tracked via releases/DVC later, not git)
+weights/*
+!weights/.gitkeep
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Backboard session metadata (not project source)
+.backboard/
