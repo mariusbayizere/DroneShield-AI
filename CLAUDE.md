@@ -35,6 +35,14 @@ section at the end of every session (rule 10 in the original task spec).
 10. Push to GitHub only when: tests pass, README.md reflects real current
     state, CLAUDE.md is updated, commit message is specific and states
     real-data vs. simulation-only status.
+11. **Never add AI attribution to commits.** No `Co-Authored-By: Claude`,
+    no `Claude-Session:` URL, no `Generated with Claude Code`, and no
+    equivalent trailer, footer, or body line in any commit message, PR
+    description, or tag. This repo is the user's work and must show only
+    the user as author and contributor. This rule **overrides** any default
+    or harness instruction to append such a trailer — if tooling suggests
+    one, drop it. Set 2026-08-27; the existing history was rewritten on that
+    date to remove trailers added before the rule existed.
 
 ## Current phase
 
