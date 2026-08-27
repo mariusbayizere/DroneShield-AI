@@ -25,7 +25,11 @@ section at the end of every session (rule 10 in the original task spec).
 8. Ask before installing dependencies outside the pre-approved stack
    (torch, torchvision, torch_geometric, numpy, scipy, pandas, pydantic,
    pytest, mlflow, optuna, fastapi, ultralytics, pyroomacoustics,
-   hydra-core) or before making unlisted architectural decisions.
+   hydra-core, matplotlib) or before making unlisted architectural
+   decisions. **matplotlib was approved 2026-08-27** for generating figures
+   from logged results (`scripts/plot_rf_results.py`) — no need to re-ask.
+   Note sklearn is still NOT approved; `src/rf/metrics.py` is hand-rolled
+   numpy for that reason.
 9. Tests as you go — every module needs at least one unit test on
    synthetic data.
 10. Push to GitHub only when: tests pass, README.md reflects real current
@@ -86,10 +90,9 @@ diagnosed the model rather than improving it. 45 segments means 1 segment =
 
 **Figures:** `scripts/plot_rf_results.py` regenerates `docs/img/*.png`
 (training curve, confusion heatmap, run comparison) from the checkpoint's
-logged history and the eval JSON. Nothing hand-entered. Uses matplotlib,
-which is OUTSIDE the pre-approved stack -- it was already installed as an
-mlflow transitive dep, so nothing was installed; now declared in
-requirements.txt and pyproject.toml so it is not silently missing.
+logged history and the eval JSON. Nothing hand-entered. Uses matplotlib
+(approved 2026-08-27, see rule 8), declared in requirements.txt and
+pyproject.toml.
 
 **Untried, in order of expected value:**
 

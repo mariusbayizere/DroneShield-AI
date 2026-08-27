@@ -23,9 +23,8 @@ packages = [{ include = "src" }]
 [tool.poetry.group.dev.dependencies]
 pytest = "*"
 # Figures only (scripts/plot_rf_results.py regenerates docs/img/*.png).
-# Outside the original pre-approved stack, but already installed as an
-# mlflow transitive dependency -- declared here so the script is not
-# silently broken on a clean install.
+# Approved 2026-08-27; declared here so the script is not silently broken
+# on a clean install.
 matplotlib = "*"
 
 # Phase-specific dependencies are added to their own optional groups as each

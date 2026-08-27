@@ -542,7 +542,7 @@ cannot drift from the results.
 - `rf_run_comparison.png` -- accuracy / balanced accuracy / macro F1 across
   runs 1-3, with direct value labels.
 
-Requires matplotlib, which is outside the project's pre-approved dependency
-list. It was already installed as an mlflow transitive dependency (nothing
-was installed to produce these), and is now declared in `requirements.txt`
-and `pyproject.toml` so the script is not silently broken on a clean install.
+Requires matplotlib, added to the project's approved dependency list on
+2026-08-27 and declared in `requirements.txt` and `pyproject.toml`. (It was
+already present as an mlflow transitive dependency, so nothing was installed
+to produce these figures.)
