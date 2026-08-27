@@ -362,12 +362,12 @@ The instability was real and is fixed, and run 2 is the model to keep: same
 accuracy, far better-behaved training, and errors that are honestly
 distributed rather than hidden in one class. But the low `drone_type`
 accuracy is **not** a training-stability problem. Bebop and AR are not
-separable in a `(2, 129, 128)` log-power STFT at `n_fft=256` over a 0.41 ms
-window, and no amount of LR tuning changes that.
+separable in a `(2, 129, 128)` log-power STFT at `n_fft=256` (156.25 kHz per
+bin) over a 0.41 ms window, and no amount of LR tuning changes that.
 
 Next levers, in order of expected value — none of these have been run:
 
-1. **Frequency resolution.** `n_fft=256` over 40 MHz gives ~312 kHz per bin.
+1. **Frequency resolution.** `n_fft=256` at 40 MSPS gives 156.25 kHz per bin.
    Both drones sit in the same Wi-Fi-band hopping pattern; distinguishing
    them likely needs finer bins (`n_fft` 1024-4096) and/or longer windows.
 2. **Use more of each segment.** Only 32 windows of 16,512 samples are cut
@@ -378,3 +378,112 @@ Next levers, in order of expected value — none of these have been run:
 4. **Report the binary task separately.** `no_drone` F1 is 0.962; presence
    detection is a genuinely working result and should not be buried inside a
    4-class accuracy figure.
+
+
+## Run 3: finer frequency bins + more of each segment (2026-08-27)
+
+Tests the two levers run 2 pointed at, keeping run 2's training settings
+exactly (lr 3e-4 cosine -> 1e-5, `sqrt` weighting, 15 epochs, same seed and
+same segment split):
+
+| | runs 1-2 | run 3 |
+|---|---|---|
+| `n_fft` | 256 | **1024** |
+| bin width | 156.25 kHz | **39.06 kHz** |
+| `hop_length` / `frames` | 128 / 128 | 512 / 64 |
+| `window_samples` | 16,512 (0.413 ms) | **33,280 (0.832 ms)** |
+| spectrogram | (2, 129, 128) | (2, 513, 64) |
+| `windows_per_segment` | 32 | **48** |
+| segment coverage | 5.3% | **16.0%** |
+| total windows | 7,264 | 10,896 |
+
+```bash
+python scripts/prepare_dronerf.py --out data/processed/dronerf_nfft1024
+python scripts/train_rf.py --manifest data/processed/dronerf_nfft1024/manifest.json \
+    --lr 3e-4 --lr-schedule cosine --lr-min 1e-5 --class-weighting sqrt \
+    --out weights/rf_cnn_run3.pt
+python scripts/eval_rf.py --split test --checkpoint weights/rf_cnn_run3.pt \
+    --out docs/rf_eval_drone_type_test_run3.json
+```
+
+### Result: a real but partial improvement
+
+| metric | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| accuracy | 0.6062 | 0.6125 | **0.6523** |
+| balanced accuracy | 0.6496 | 0.6412 | **0.6813** |
+| macro F1 | 0.6170 | 0.6617 | **0.6797** |
+| test windows | 1,440 | 1,440 | 2,160 |
+
+Per-class F1:
+
+| class | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| no_drone | 0.958 | 0.962 | 0.965 |
+| bebop | 0.204 | 0.496 | **0.664** |
+| ar | 0.639 | 0.559 | **0.418** |
+| phantom | 0.667 | 0.630 | 0.672 |
+
+The Bebop/AR cross-error **rate** (the test window count changed, so raw
+counts are not comparable):
+
+| run | bebop -> ar | ar -> bebop | cross | of bebop+ar | rate |
+|---|---|---|---|---|---|
+| 1 | 469 | 9 | 478 | 1,056 | 45.3% |
+| 2 | 278 | 184 | 462 | 1,056 | 43.8% |
+| 3 | 119 | 496 | 615 | 1,584 | **38.8%** |
+
+**+4.0 points of accuracy and a 5-point (11% relative) cut in the Bebop/AR
+error rate.** That is a genuine gain and the first thing to move accuracy at
+all -- runs 1 and 2 differed by 0.006. But 38.8% of all Bebop and AR windows
+are still wrong, and the confusion did not dissolve so much as **flip
+direction**: run 1 dumped Bebop into AR, run 3 dumps AR into Bebop (496 of
+768 AR windows, AR recall 0.314). Four times the frequency resolution and
+three times the data bought a partial improvement, not separation.
+
+**Attribution caveat:** run 3 changed both levers at once (`n_fft` and
+`windows_per_segment`), so the +4.0 points cannot be split between finer bins
+and 1.5x more training windows. Neither has been isolated.
+
+### Binary presence detection -- reported separately
+
+Detection and identification are different jobs. Collapsing to
+drone-vs-background (any drone class counts as a detection):
+
+| metric | run 2 | run 3 |
+|---|---|---|
+| **F1** | 0.9920 | **0.9924** |
+| accuracy | 0.9868 | 0.9875 |
+| recall (drones found) | 0.9958 | 0.9927 |
+| specificity (background rejected) | 0.9453 | **0.9635** |
+| false positives | 14 / 256 | 14 / 384 |
+| false negatives | 5 / 1,184 | 13 / 1,776 |
+
+This is the module's genuinely working capability and is stable across
+configurations: **F1 0.992**, with 13 missed drone windows out of 1,776 and
+14 false alarms out of 384 background windows. Note this is *not* the same as
+the `no_drone` per-class F1 (0.965) quoted from the 4-class report -- that
+measures a different quantity.
+
+### Where the ceiling actually is
+
+Three runs now agree: presence detection is solved (F1 0.992), type
+classification is not (0.652). Bebop and AR share the 2.4 GHz band and
+similar hopping behaviour, and finer bins narrow the gap without closing it.
+Train accuracy also only reaches 0.61, so the 93.7k-parameter model
+underfits its training set -- capacity, not just representation, is now a
+plausible limit.
+
+Untried, in order of expected value:
+
+1. **Model capacity.** 93.7k params was sized for CPU latency before any
+   accuracy number existed. Train acc 0.61 says it cannot fit the data it
+   already has. This is now the most likely win.
+2. **Isolate the run-3 levers.** `n_fft=1024` at 32 windows, or `n_fft=256`
+   at 48 windows, would say which half mattered.
+3. **Push frequency resolution further** -- `n_fft` 2048/4096 (19.5/9.8 kHz
+   per bin), at 2-4x the compute.
+4. **Per-segment aggregation.** Operationally the question is "which drone is
+   in this recording", not "this 0.8 ms window". Voting 48 windows per
+   segment would likely beat per-window accuracy substantially and is nearly
+   free -- but it needs a segment-level eval path that does not exist yet.

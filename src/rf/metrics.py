@@ -98,6 +98,83 @@ def classification_report(
     }
 
 
+def binary_presence_report(
+    y_true: Sequence[int],
+    y_pred: Sequence[int],
+    classes: Sequence[str],
+    negative_label: str = "no_drone",
+) -> dict | None:
+    """Collapse a multi-class result to "is a drone present at all".
+
+    Detection and identification are different jobs with different error
+    costs, and DroneRF makes the first much easier than the second: on the
+    real data the model separates drone from background almost perfectly
+    while confusing Bebop with AR. Averaging those into one 4-class accuracy
+    hides a working capability behind a failing one, so this reports the
+    detection question on its own.
+
+    ``positive = any drone class``, so a Bebop window called AR still counts
+    as a correct detection -- that is the point.
+
+    Returns None if `negative_label` is not among `classes` (nothing to
+    collapse against).
+    """
+    if negative_label not in classes:
+        return None
+    negative_index = list(classes).index(negative_label)
+
+    true_positive = false_positive = true_negative = false_negative = 0
+    for actual, predicted in zip(y_true, y_pred):
+        actual_drone = actual != negative_index
+        predicted_drone = predicted != negative_index
+        if actual_drone and predicted_drone:
+            true_positive += 1
+        elif actual_drone and not predicted_drone:
+            false_negative += 1
+        elif not actual_drone and predicted_drone:
+            false_positive += 1
+        else:
+            true_negative += 1
+
+    total = true_positive + false_positive + true_negative + false_negative
+    precision = true_positive / (true_positive + false_positive) if (true_positive + false_positive) else 0.0
+    recall = true_positive / (true_positive + false_negative) if (true_positive + false_negative) else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+    specificity = true_negative / (true_negative + false_positive) if (true_negative + false_positive) else 0.0
+
+    return {
+        "positive_class": "drone (any type)",
+        "negative_class": negative_label,
+        "accuracy": (true_positive + true_negative) / total if total else 0.0,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "specificity": specificity,
+        "balanced_accuracy": (recall + specificity) / 2,
+        "true_positive": true_positive,
+        "false_positive": false_positive,
+        "true_negative": true_negative,
+        "false_negative": false_negative,
+        "n_samples": total,
+    }
+
+
+def format_binary_report(report: dict) -> str:
+    """Human-readable block for `binary_presence_report`."""
+    lines = [
+        f"Binary presence detection (positive = {report['positive_class']}):",
+        f"  accuracy          {report['accuracy']:.4f}",
+        f"  precision         {report['precision']:.4f}",
+        f"  recall            {report['recall']:.4f}   (drones detected)",
+        f"  F1                {report['f1']:.4f}",
+        f"  specificity       {report['specificity']:.4f}   (background rejected)",
+        f"  balanced accuracy {report['balanced_accuracy']:.4f}",
+        f"  TP {report['true_positive']}  FP {report['false_positive']}"
+        f"  TN {report['true_negative']}  FN {report['false_negative']}",
+    ]
+    return "\n".join(lines)
+
+
 def format_report(report: dict) -> str:
     """Render a `classification_report` result as a fixed-width text table."""
     classes = report["classes"]

@@ -29,7 +29,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.common.config import load_config  # noqa: E402
 from src.rf.dataset import RFWindowDataset  # noqa: E402
-from src.rf.metrics import classification_report, format_confusion_matrix, format_report  # noqa: E402
+from src.rf.metrics import (  # noqa: E402
+    binary_presence_report,
+    classification_report,
+    format_binary_report,
+    format_confusion_matrix,
+    format_report,
+)
 from src.rf.model import RFSpectrogramCNN  # noqa: E402
 
 
@@ -114,9 +120,18 @@ def main() -> int:
         "grouping": "split by segment, not by window (no window-level leakage)",
     }
 
+    # Detection and identification are different jobs; reporting only the
+    # 4-class number hides a working capability behind a failing one.
+    binary = binary_presence_report(y_true, y_pred, classes)
+    if binary is not None:
+        report["binary_presence"] = binary
+
     print(format_report(report))
     print()
     print(format_confusion_matrix(report))
+    if binary is not None:
+        print()
+        print(format_binary_report(binary))
 
     out_path = Path(args.out) if args.out else Path("docs") / f"rf_eval_{task}_{args.split}.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)

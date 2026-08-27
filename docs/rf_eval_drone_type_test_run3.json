@@ -1,0 +1,99 @@
+{
+  "n_samples": 2160,
+  "accuracy": 0.6523148148148148,
+  "balanced_accuracy": 0.6813151041666667,
+  "macro": {
+    "precision": 0.7211240473968519,
+    "recall": 0.6813151041666667,
+    "f1": 0.6797256823240161
+  },
+  "weighted": {
+    "precision": 0.668217048399155,
+    "recall": 0.6523148148148148,
+    "f1": 0.6306610397501625
+  },
+  "per_class": {
+    "no_drone": {
+      "precision": 0.9660574412532638,
+      "recall": 0.9635416666666666,
+      "f1": 0.9647979139504563,
+      "support": 384
+    },
+    "bebop": {
+      "precision": 0.551948051948052,
+      "recall": 0.8333333333333334,
+      "f1": 0.6640625,
+      "support": 816
+    },
+    "ar": {
+      "precision": 0.6243523316062176,
+      "recall": 0.3138020833333333,
+      "f1": 0.4176776429809359,
+      "support": 768
+    },
+    "phantom": {
+      "precision": 0.7421383647798742,
+      "recall": 0.6145833333333334,
+      "f1": 0.6723646723646723,
+      "support": 192
+    }
+  },
+  "confusion_matrix": [
+    [
+      370,
+      5,
+      4,
+      5
+    ],
+    [
+      1,
+      680,
+      119,
+      16
+    ],
+    [
+      11,
+      496,
+      241,
+      20
+    ],
+    [
+      1,
+      51,
+      22,
+      118
+    ]
+  ],
+  "classes": [
+    "no_drone",
+    "bebop",
+    "ar",
+    "phantom"
+  ],
+  "meta": {
+    "checkpoint": "/home/marius/DroneShield-AI/weights/rf_cnn_run3.pt",
+    "manifest": "/home/marius/DroneShield-AI/data/processed/dronerf_nfft1024/manifest.json",
+    "source_raw_dir": "/home/marius/DroneShield-AI/data/raw/dronerf",
+    "split": "test",
+    "task": "drone_type",
+    "n_segments": 45,
+    "n_windows": 2160,
+    "best_epoch": 13,
+    "grouping": "split by segment, not by window (no window-level leakage)"
+  },
+  "binary_presence": {
+    "positive_class": "drone (any type)",
+    "negative_class": "no_drone",
+    "accuracy": 0.9875,
+    "precision": 0.992121553179516,
+    "recall": 0.9926801801801802,
+    "f1": 0.9924007880664228,
+    "specificity": 0.9635416666666666,
+    "balanced_accuracy": 0.9781109234234234,
+    "true_positive": 1763,
+    "false_positive": 14,
+    "true_negative": 370,
+    "false_negative": 13,
+    "n_samples": 2160
+  }
+}

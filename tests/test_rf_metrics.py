@@ -107,3 +107,62 @@ def test_formatters_render_every_class():
         assert name in text
     assert "balanced accuracy" in text
     assert "rows = true" in format_confusion_matrix(report)
+
+
+# ------------------------------------------------- binary presence collapse
+
+from src.rf.metrics import binary_presence_report, format_binary_report  # noqa: E402
+
+BINARY_CLASSES = ["no_drone", "bebop", "ar", "phantom"]
+
+
+def test_binary_presence_counts_any_drone_as_positive():
+    """A Bebop window called AR is still a correct *detection* -- that is the
+    whole point of reporting presence separately from identification."""
+    y_true = [1, 1, 2, 2]          # all drones
+    y_pred = [2, 2, 1, 1]          # all wrong type, all still drones
+    r = binary_presence_report(y_true, y_pred, BINARY_CLASSES)
+    assert r["true_positive"] == 4
+    assert r["false_negative"] == 0
+    assert r["recall"] == 1.0
+    assert r["f1"] == 1.0
+
+
+def test_binary_presence_scores_a_perfect_split():
+    y_true = [0, 0, 1, 3]
+    y_pred = [0, 0, 1, 3]
+    r = binary_presence_report(y_true, y_pred, BINARY_CLASSES)
+    assert r["accuracy"] == 1.0
+    assert r["specificity"] == 1.0
+    assert r["true_negative"] == 2 and r["true_positive"] == 2
+
+
+def test_binary_presence_separates_misses_from_false_alarms():
+    y_true = [0, 1, 1, 0]
+    y_pred = [1, 0, 1, 0]
+    r = binary_presence_report(y_true, y_pred, BINARY_CLASSES)
+    assert r["false_positive"] == 1   # background called a drone
+    assert r["false_negative"] == 1   # drone called background
+    assert r["true_positive"] == 1
+    assert r["true_negative"] == 1
+    assert r["n_samples"] == 4
+
+
+def test_binary_presence_returns_none_without_a_negative_class():
+    """flight_mode-style class lists that lack `no_drone` have nothing to
+    collapse against, and must not silently invent a result."""
+    assert binary_presence_report([0, 1], [0, 1], ["bebop", "ar"]) is None
+
+
+def test_binary_presence_is_all_negative_safe():
+    r = binary_presence_report([0, 0], [0, 0], BINARY_CLASSES)
+    assert r["true_negative"] == 2
+    assert r["recall"] == 0.0 and r["f1"] == 0.0   # no positives to find
+
+
+def test_format_binary_report_mentions_the_key_figures():
+    r = binary_presence_report([0, 1, 1], [0, 1, 1], BINARY_CLASSES)
+    text = format_binary_report(r)
+    assert "Binary presence detection" in text
+    assert "specificity" in text
+    assert "F1" in text

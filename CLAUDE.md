@@ -40,45 +40,53 @@ The real dataset is now on this machine, extracted, and CRC-verified
 (454/454 files against the archive checksums). The full chain has run:
 prepare -> train -> eval, producing the first real numbers.
 
-**Two runs done. Run 2 is the model to keep** (`weights/rf_cnn.pt`; run 1
-kept at `weights/rf_cnn_run1_lr1e-3_inverse.pt`, run 2 also copied to
-`weights/rf_cnn_run2_lr3e-4cos_sqrt.pt`). Test = 45 segments / 1,440 windows,
-split by segment. Eval JSON for both: `docs/rf_eval_drone_type_test_run{1,2}.json`.
+**Three runs done. Run 3 is the model to keep** (`weights/rf_cnn_run3.pt`;
+run 1 `rf_cnn_run1_lr1e-3_inverse.pt`, run 2 `rf_cnn_run2_lr3e-4cos_sqrt.pt`).
+Eval JSON for all three: `docs/rf_eval_drone_type_test_run{1,2,3}.json`.
 
-| metric | run 1 (lr 1e-3, inverse) | run 2 (lr 3e-4 cosine, sqrt) |
-|---|---|---|
-| accuracy | 0.6062 | **0.6125** |
-| balanced accuracy | 0.6496 | 0.6412 |
-| macro F1 | 0.6170 | **0.6617** |
-
-Run 2 per class: `no_drone` F1 **.962**; `bebop` F1 .496; `ar` F1 .559;
-`phantom` F1 .630.
-
-**The key finding — read this before tuning anything else.** Run 1 did not
-converge (val macro F1 collapsed below .10 three times while train loss fell
-monotonically). Run 2's stability changes fixed that completely: last four
-epochs .63 .66 .67 .66, no collapses. **But accuracy moved +0.006.** Macro F1
-rose only because Bebop/AR errors were REDISTRIBUTED, not reduced:
-
-| run | bebop->ar | ar->bebop | total cross-errors |
+| | run 1 | run 2 | run 3 |
 |---|---|---|---|
-| 1 | 469 | 9 | 478 |
-| 2 | 278 | 184 | 462 |
+| config | lr 1e-3, inverse | lr 3e-4 cos, sqrt | + n_fft 1024, 48 win/seg |
+| accuracy | 0.6062 | 0.6125 | **0.6523** |
+| balanced accuracy | 0.6496 | 0.6412 | **0.6813** |
+| macro F1 | 0.6170 | 0.6617 | **0.6797** |
+| bebop/AR error rate | 45.3% | 43.8% | **38.8%** |
+| test windows | 1,440 | 1,440 | 2,160 |
 
-3% fewer Bebop/AR mistakes. **Optimization was never the bottleneck; the
-features are.** Bebop and AR are not separable in a (2,129,128) log-power
-STFT at n_fft=256 (~312 kHz/bin) over a 0.41 ms window. Do not spend more
-time on LR/weighting.
+Run 3 per-class F1: `no_drone` .965, `bebop` .664, `ar` .418, `phantom` .672.
 
-Untried levers, in order: (1) frequency resolution — n_fft 1024-4096 and/or
-longer windows; (2) use more than 5% of each 10M-sample segment; (3) model
-capacity — train acc plateaus at 0.57, so it underfits training too; (4)
-report the binary task separately, since presence detection genuinely works
-at 0.962 F1 and is currently buried in a 4-class number.
+**BINARY PRESENCE DETECTION IS THE REAL RESULT: F1 0.9924** (accuracy 0.9875,
+recall 0.9927 = 13 missed of 1,776, specificity 0.9635 = 14 false alarms of
+384). Stable across runs (run 2: 0.9920). Reported by `eval_rf.py` under
+`binary_presence`; NOT the same as the `no_drone` per-class F1 of 0.965.
 
-Training: run 1 6,950 s, run 2 2,540 s for 15 epochs. The gap is machine
-conditions (run 1 competed with concurrent verification work and read shards
-from cold cache), not a property of the hyperparameters.
+**What three runs established, in order:**
+1. Run 1 never converged (val macro F1 collapsed <0.10 three times while
+   train loss fell monotonically).
+2. Run 2's stability fixes worked completely -- and moved accuracy +0.006.
+   The Bebop/AR errors were REDISTRIBUTED, not reduced. Optimization was
+   never the bottleneck.
+3. Run 3 raised frequency resolution 4x (156.25 -> 39.06 kHz per bin; the
+   earlier "312 kHz" figure in these notes was wrong) and tripled segment
+   coverage (5.3% -> 16.0%). That bought +4.0 points of accuracy and an 11%
+   relative cut in Bebop/AR errors -- the first change to move accuracy at
+   all -- but did not separate them: the confusion flipped direction (run 1
+   dumped Bebop into AR; run 3 dumps AR into Bebop, 496 of 768).
+
+Run 3 changed BOTH levers at once, so the +4.0 cannot be attributed.
+
+**Untried, in order of expected value:** (1) model capacity -- train acc only
+reaches 0.61, so 93.7k params underfits its own training set, and this is now
+the most likely win; (2) isolate the run-3 levers; (3) n_fft 2048/4096;
+(4) per-segment voting -- operationally the question is "which drone is in
+this recording", not "this 0.8 ms window", and 48 windows/segment would
+likely beat per-window accuracy for nearly free, but needs a segment-level
+eval path that does not exist yet.
+
+Timings (4-core dev box): run 1 6,950 s, run 2 2,540 s, run 3 8,256 s
+(15 epochs each; run 3 is ~3x the per-epoch cost of run 2). prepare for
+n_fft=1024 took 15 min -> `data/processed/dronerf_nfft1024` (2.8 GB, 10,896
+windows); the original 32-window set is still at `data/processed/dronerf`.
 
 `train_rf.py` now persists the best checkpoint every time val macro F1
 improves, atomically (temp file + rename), tagged `training_complete: False`
@@ -108,7 +116,7 @@ What exists (`src/rf/`):
 Scripts: `prepare_dronerf.py`, `train_rf.py`, `eval_rf.py`,
 `benchmark_rf_latency.py`, `make_synthetic_dronerf.py`.
 Docs: `docs/phase1_rf.md` (download instructions, design rationale, status).
-Tests: 120 passing (Phase 0's 13 + 107 RF tests across 7 files, incl. test_train_rf.py).
+Tests: 126 passing (Phase 0's 13 + 113 RF tests across 7 files, incl. test_train_rf.py).
 
 Verified end to end on synthetic data: generate -> prepare -> train (4 epochs,
 MLflow logged) -> eval (reproduced the training run's test numbers exactly

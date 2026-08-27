@@ -27,18 +27,23 @@ rf:
     raw_dir: "data/raw/dronerf"
     processed_dir: "data/processed/dronerf"
     samples_per_part: 10000000 # real release value (0.25 s @ 40 MSPS); loader does not rely on it
-    windows_per_segment: 32 # windows cut per segment during preparation
+    windows_per_segment: 48 # windows cut per segment during preparation
     task: "drone_type" # binary | drone_type | flight_mode
     val_fraction: 0.15
     test_fraction: 0.20
     seed: 0
   stft:
-    n_fft: 256
+    # n_fft sets frequency resolution: bin width = sample_rate / n_fft.
+    # 256 gave 156.25 kHz per bin, which could not separate Bebop from AR
+    # (they share the 2.4 GHz band and hopping behaviour). 1024 gives
+    # 39.06 kHz -- 4x finer -- at 4x the bins per example.
+    n_fft: 1024
     window: "hann"
-    hop_length: 128 # 50% overlap
-    frames: 128 # target STFT frames per example
+    hop_length: 512 # 50% overlap
+    frames: 64 # target STFT frames per example
     # (frames - 1) * hop_length + n_fft -- keep in sync with the three above.
-    window_samples: 16512
+    # 33280 samples = 0.832 ms per window (was 16512 = 0.413 ms).
+    window_samples: 33280
   model:
     conv_filters: [32, 64, 128]
     kernel_size: 3

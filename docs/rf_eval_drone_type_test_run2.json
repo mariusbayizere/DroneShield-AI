@@ -71,7 +71,7 @@
     "phantom"
   ],
   "meta": {
-    "checkpoint": "/home/marius/DroneShield-AI/weights/rf_cnn.pt",
+    "checkpoint": "/home/marius/DroneShield-AI/weights/rf_cnn_run2_lr3e-4cos_sqrt.pt",
     "manifest": "/home/marius/DroneShield-AI/data/processed/dronerf/manifest.json",
     "source_raw_dir": "/home/marius/DroneShield-AI/data/raw/dronerf",
     "split": "test",
@@ -80,5 +80,20 @@
     "n_windows": 1440,
     "best_epoch": 14,
     "grouping": "split by segment, not by window (no window-level leakage)"
+  },
+  "binary_presence": {
+    "positive_class": "drone (any type)",
+    "negative_class": "no_drone",
+    "accuracy": 0.9868055555555556,
+    "precision": 0.9882648784576697,
+    "recall": 0.995777027027027,
+    "f1": 0.9920067311737484,
+    "specificity": 0.9453125,
+    "balanced_accuracy": 0.9705447635135135,
+    "true_positive": 1179,
+    "false_positive": 14,
+    "true_negative": 242,
+    "false_negative": 5,
+    "n_samples": 1440
   }
 }
