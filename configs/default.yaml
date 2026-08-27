@@ -17,15 +17,16 @@ paths:
 
 rf:
   # DroneRF (doi:10.17632/f4c2b4n755.1): two receivers each cover one 40 MHz
-  # half of the 80 MHz 2.4 GHz ISM band, 1,000,000 samples per half per
-  # segment. The two halves are the two input channels of every example.
+  # half of the 80 MHz 2.4 GHz ISM band, 10,000,000 samples per half per
+  # segment (0.25 s at 40 MSPS). The paper's 1,000,000 figure does not match
+  # the release. The two halves are the two input channels of every example.
   sample_rate_hz: 40000000 # 40 MSPS per receiver
   band_mhz: 2400
   half_bandwidth_mhz: 40
   dataset:
     raw_dir: "data/raw/dronerf"
     processed_dir: "data/processed/dronerf"
-    samples_per_part: 1000000 # documented DroneRF value; loader does not rely on it
+    samples_per_part: 10000000 # real release value (0.25 s @ 40 MSPS); loader does not rely on it
     windows_per_segment: 32 # windows cut per segment during preparation
     task: "drone_type" # binary | drone_type | flight_mode
     val_fraction: 0.15

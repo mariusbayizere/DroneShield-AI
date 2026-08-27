@@ -121,7 +121,31 @@ def test_read_part_handles_single_row_csv(tmp_path):
     path = tmp_path / "00000H1.csv"
     values = np.arange(100, dtype=np.float32)
     path.write_text(",".join(str(v) for v in values) + "\n")
-    assert read_part(path).size == 100
+    assert np.allclose(read_part(path), values)
+
+
+def test_read_part_handles_wide_single_row_csv(tmp_path):
+    """The real DroneRF release stores each half as ONE line of 10,000,000
+    values. Reading that as a 1-row frame asks pandas for ten million
+    columns, which costs gigabytes and effectively hangs; the loader must
+    stay linear in value count, not column count. A narrow single-row file
+    does not exercise this -- the cost is in the column dimension -- so this
+    test keeps the row deliberately wide.
+    """
+    path = tmp_path / "00000H2.csv"
+    values = np.arange(200_000, dtype=np.float32)
+    path.write_text(",".join("%.4f" % v for v in values))
+    parsed = read_part(path)
+    assert parsed.size == 200_000
+    assert np.allclose(parsed, values)
+
+
+def test_read_part_handles_crlf_and_trailing_separators(tmp_path):
+    """Real files are CRLF-terminated; translating newlines to separators
+    must not emit a spurious trailing sample."""
+    path = tmp_path / "00000L2.csv"
+    path.write_bytes(b"1.5,2.5,3.5\r\n4.5,5.5,6.5\r\n")
+    assert np.allclose(read_part(path), [1.5, 2.5, 3.5, 4.5, 5.5, 6.5])
 
 
 # ---------------------------------------------------------------- windowing

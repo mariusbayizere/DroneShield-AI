@@ -3,7 +3,7 @@
 Layout of the real download (Mendeley doi:10.17632/f4c2b4n755.1): a flat
 directory of 454 CSV files named ``{BUI}{L|H}{segment_number}.csv`` — 227
 segments, each recorded by two receivers (L = lower 40 MHz half of the
-2.4 GHz band, H = upper half), 1,000,000 samples per half. Over 40 GB total,
+2.4 GHz band, H = upper half), 10,000,000 samples per half. ~45 GB total,
 so nothing here ever loads more than one segment-half at a time.
 
 Two stages:
@@ -17,12 +17,13 @@ Two stages:
    each window into a spectrogram on demand (see `src/rf/preprocess.py`).
 
 Splits are grouped **by segment**, never by window: windows cut from the same
-0.025 s recording are near-duplicates, so a random per-window split would leak
+0.25 s recording are near-duplicates, so a random per-window split would leak
 train data into test and inflate accuracy. See `split_segments`.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import re
 from collections import defaultdict
@@ -107,15 +108,32 @@ def find_unpaired(raw_dir: str | Path) -> list[Path]:
     ]
 
 
+# Every newline byte becomes a comma, so a file laid out as one giant row and
+# a file laid out as many short rows both reduce to a single flat separator.
+_NEWLINES_TO_COMMA = bytes.maketrans(b"\r\n", b",,")
+
+
 def read_part(path: str | Path) -> np.ndarray:
     """Read one DroneRF CSV half into a flat float32 array.
 
     The published files store a segment half as comma-separated samples; we
     flatten whatever row/column shape the file uses rather than assuming one,
     since that detail is not guaranteed by the dataset documentation.
+
+    The real release writes each half as **one line of 10,000,000 values**.
+    Parsing that with the obvious ``pd.read_csv(path, header=None)`` asks
+    pandas for a 1-row x 10,000,000-column frame, which costs gigabytes of
+    per-column overhead and effectively never finishes. Normalizing newlines
+    to commas and declaring the comma to be the *line terminator* inverts the
+    shape -- 10,000,000 rows x 1 column -- which pandas handles in seconds and
+    under 0.3 GB, while still reading a multi-row file correctly.
     """
-    frame = pd.read_csv(path, header=None, dtype=np.float32)
+    raw = Path(path).read_bytes().translate(_NEWLINES_TO_COMMA)
+    frame = pd.read_csv(
+        io.BytesIO(raw), header=None, dtype=np.float32, lineterminator=","
+    )
     values = frame.to_numpy(dtype=np.float32).ravel()
+    # Trailing/blank fields left by the newline translation parse as NaN.
     values = values[np.isfinite(values)]
     if values.size == 0:
         raise ValueError(f"no numeric samples parsed from {path}")
