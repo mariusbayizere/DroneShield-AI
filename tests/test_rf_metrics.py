@@ -166,3 +166,67 @@ def test_format_binary_report_mentions_the_key_figures():
     assert "Binary presence detection" in text
     assert "specificity" in text
     assert "F1" in text
+
+
+# --------------------------------------------------- per-segment voting
+
+from src.rf.metrics import segment_vote_report  # noqa: E402
+
+
+def test_segment_vote_takes_the_majority():
+    """A segment whose windows mostly vote correctly is counted correct,
+    even though individual windows are wrong."""
+    y_true = [1, 1, 1, 1, 1]
+    y_pred = [1, 1, 1, 2, 2]          # 3-2 majority for the right class
+    segs = ["s0"] * 5
+    r = segment_vote_report(y_true, y_pred, segs, BINARY_CLASSES)
+    assert r["n_segments"] == 1
+    assert r["accuracy"] == 1.0
+    assert r["n_ties"] == 0
+
+
+def test_segment_vote_can_be_wrong_when_the_majority_is_wrong():
+    y_true = [1, 1, 1]
+    y_pred = [2, 2, 1]
+    r = segment_vote_report(y_true, y_pred, ["s0"] * 3, BINARY_CLASSES)
+    assert r["accuracy"] == 0.0
+
+
+def test_segment_vote_groups_independently():
+    y_true = [1, 1, 2, 2]
+    y_pred = [1, 1, 2, 2]
+    r = segment_vote_report(y_true, y_pred, ["a", "a", "b", "b"], BINARY_CLASSES)
+    assert r["n_segments"] == 2
+    assert r["accuracy"] == 1.0
+
+
+def test_segment_vote_counts_ties():
+    """A 50/50 split is a coin flip; the count must surface, not hide."""
+    y_true = [1, 1]
+    y_pred = [1, 2]
+    r = segment_vote_report(y_true, y_pred, ["s0", "s0"], BINARY_CLASSES)
+    assert r["n_ties"] == 1
+
+
+def test_segment_vote_beats_per_window_when_errors_are_scattered():
+    """The whole point: scattered minority errors vanish under voting."""
+    y_true, y_pred, segs = [], [], []
+    for s in range(4):
+        for w in range(5):
+            y_true.append(1)
+            y_pred.append(1 if w < 3 else 2)   # 60% per-window correct
+            segs.append(f"s{s}")
+    per_window = sum(a == b for a, b in zip(y_true, y_pred)) / len(y_true)
+    r = segment_vote_report(y_true, y_pred, segs, BINARY_CLASSES)
+    assert per_window == 0.6
+    assert r["accuracy"] == 1.0            # every segment votes correctly
+
+
+def test_segment_vote_rejects_mismatched_lengths():
+    with pytest.raises(ValueError, match="same length"):
+        segment_vote_report([1, 1], [1], ["a", "a"], BINARY_CLASSES)
+
+
+def test_segment_vote_records_windows_per_segment():
+    r = segment_vote_report([1] * 6, [1] * 6, ["a"] * 3 + ["b"] * 3, BINARY_CLASSES)
+    assert r["windows_per_segment"] == [3]

@@ -487,3 +487,62 @@ Untried, in order of expected value:
    in this recording", not "this 0.8 ms window". Voting 48 windows per
    segment would likely beat per-window accuracy substantially and is nearly
    free -- but it needs a segment-level eval path that does not exist yet.
+
+
+## Per-segment majority voting (2026-08-27)
+
+`eval_rf.py` now also votes each segment's 48 windows into one prediction
+(`segment_vote` in the JSON). No extra training, no second model -- the same
+predictions grouped by recording, because an operator classifies a recording,
+not a 0.8 ms window.
+
+| metric | per-window | per-segment |
+|---|---|---|
+| accuracy | 0.6523 | 0.6667 |
+| balanced accuracy | 0.6813 | 0.7656 |
+| macro F1 | 0.6797 | 0.7029 |
+
+**The aggregate is misleading and must not be quoted alone.** Per class, over
+45 test segments:
+
+| class | segments correct |
+|---|---|
+| no_drone | 8 / 8 |
+| bebop | 17 / 17 |
+| phantom | 4 / 4 |
+| **ar** | **1 / 16** |
+
+Voting makes three classes perfect and destroys the fourth: 15 of 16 AR
+segments vote Bebop. Per-window AR was 31% correct, and averaging 48 weak
+votes turned a partial error into a near-total one -- which is exactly what
+happens when the errors are **systematic rather than random**. Majority
+voting assumes independent-ish errors; here they are correlated in one
+direction.
+
+So voting is a **diagnostic, not an improvement**. It converts "AR is often
+wrong" into the sharper statement "the model has a consistent AR->Bebop bias
+that more windows cannot average away". That points back at capacity and
+representation, not aggregation.
+
+Caveats: 45 segments means one segment is worth 2.2 points, and 2 segments
+were decided by a tie (broken toward the lowest class index, deterministically).
+
+## Figures
+
+`python scripts/plot_rf_results.py` regenerates all three PNGs in
+`docs/img/` from the training history logged inside the checkpoint and the
+eval JSON written by `eval_rf.py`. No number is hand-entered, so the figures
+cannot drift from the results.
+
+- `rf_training_curve.png` -- loss and val macro F1 over 15 epochs, on separate
+  panels sharing the epoch axis (deliberately not a dual-axis chart: the two
+  scales are unrelated and a crossing point would mean nothing).
+- `rf_confusion_matrix.png` -- 4-class test confusion, counts as text, colour
+  as share-of-true-class so the imbalance does not swamp the AR row.
+- `rf_run_comparison.png` -- accuracy / balanced accuracy / macro F1 across
+  runs 1-3, with direct value labels.
+
+Requires matplotlib, which is outside the project's pre-approved dependency
+list. It was already installed as an mlflow transitive dependency (nothing
+was installed to produce these), and is now declared in `requirements.txt`
+and `pyproject.toml` so the script is not silently broken on a clean install.

@@ -11,17 +11,30 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phase 1 (RF classification) — trained and evaluated on real DroneRF
+## Status: Phase 1 (RF classification) — COMPLETE
 
-The RF module is implemented and has now been trained and evaluated on the
-**real DroneRF dataset** (227 segments, 45 GB, every file CRC-verified against
-the source archives). Real numbers are reported below, including the bad ones:
-drone *presence* detection is solved (F1 0.992), drone *type*
-discrimination is not (0.652 accuracy after three runs; AR recall is 0.314).
+The RF module is implemented, trained, and evaluated on the **real DroneRF
+dataset** (227 segments, 45 GB, every file CRC-verified against the source
+archives). Three training runs were needed to separate a training-stability
+problem from a representation problem. Both results are reported below,
+including the bad one:
+
+- **Drone presence detection works: F1 0.992.** This is the deliverable
+  capability — 13 missed drone windows out of 1,776, 14 false alarms out of
+  384 background windows, stable across every configuration tried.
+- **Drone type classification does not: 0.652 per-window accuracy**
+  (0.667 per-segment). Bebop and AR are not reliably separable with this
+  feature representation and model size; under per-segment voting AR
+  collapses to 1 of 16 segments correct. Details and the identified ceiling
+  are below.
+
+Phase 1 is closed at this state deliberately: the remaining levers are
+documented and untried rather than half-explored, and no number here is
+tuned to match the source paper's projections.
 
 | Module | Status |
 |---|---|
-| RF (Layer 1) | Trained + evaluated on real DroneRF (3 runs); presence detection works (F1 0.992), type classification does not (0.652 acc) |
+| RF (Layer 1) | **COMPLETE** — real DroneRF, 3 runs. Presence detection F1 0.992; type classification 0.652 (ceiling documented) |
 | Acoustic (Layer 2) | Not started |
 | Visual / YOLOv8 (Layer 3) | Not started |
 | Sensor fusion (Layer 4) | Not started (stub only, see below) |
@@ -165,6 +178,60 @@ Stable across all configurations tried (run 2: F1 0.9920). This is *not* the
 same quantity as the `no_drone` per-class F1 of 0.965 above. Produced by the
 same `scripts/eval_rf.py` run, recorded under `binary_presence` in the JSON.
 
+### RF per-segment majority voting
+
+An operator classifies a *recording*, not a 0.8 ms window, so `eval_rf.py`
+also votes each segment's 48 windows into a single prediction (recorded under
+`segment_vote`). This adds no training and is not a second model — it is the
+same predictions, grouped:
+
+| metric | per-window | per-segment | delta |
+|---|---|---|---|
+| accuracy | 0.6523 | **0.6667** | +0.014 |
+| balanced accuracy | 0.6813 | **0.7656** | +0.084 |
+| macro F1 | 0.6797 | **0.7029** | +0.023 |
+
+**Read the per-segment numbers carefully — the aggregate hides the real
+finding.** Voting makes three of four classes perfect and the fourth almost
+totally wrong:
+
+| class | segments correct |
+|---|---|
+| no_drone | 8 / 8 |
+| bebop | 17 / 17 |
+| phantom | 4 / 4 |
+| **ar** | **1 / 16** |
+
+15 of 16 AR segments vote Bebop. Per-window, AR was 31% correct; majority
+voting removes that scatter and exposes what it was masking — a *systematic*
+bias, not noise. Voting therefore did not "improve" the model so much as
+diagnose it. On 45 segments one segment is worth 2.2 points, so these figures
+are coarse; 2 segments were decided by a tie.
+
+### Figures
+
+All three are generated from the logged eval JSON and the training history
+stored in the checkpoint — not hand-drawn, and not hand-entered.
+`python scripts/plot_rf_results.py` regenerates them.
+
+![RF training curve](docs/img/rf_training_curve.png)
+
+*Run 3 training loss and validation macro F1 across all 15 epochs, plotted
+from the `history` logged in `weights/rf_cnn_run3.pt`; the dashed line marks
+the epoch the checkpoint actually kept.*
+
+![RF confusion matrix](docs/img/rf_confusion_matrix.png)
+
+*4-class test confusion for run 3 (2,160 windows), from
+`docs/rf_eval_drone_type_test_run3.json`; cells show raw counts, colour shows
+the share of each true class, so the AR row's 65% leak into Bebop is visible
+despite the class imbalance.*
+
+![RF run comparison](docs/img/rf_run_comparison.png)
+
+*Accuracy, balanced accuracy and macro F1 across all three runs, from the
+three checked-in eval JSON files.*
+
 **What this actually says.** Drone *presence* is solved to F1 0.992. Drone
 *type* is not: 496 of 768 AR windows are called Bebop, holding AR's recall at
 0.314.
@@ -197,15 +264,28 @@ converges (last four epochs: .63 .66 .67 .66) so the selected epoch is no
 longer luck, but the metric still carries segment-level variance. Phantom's
 numbers rest on 4 test segments and are indicative only.
 
+### The ceiling, and why Phase 1 stops here
+
 The remaining limit is not the optimizer, and only partly the frequency
 resolution. Bebop and AR share the 2.4 GHz band and similar hopping
 behaviour; 4x finer bins narrowed the gap without closing it. Train accuracy
 reaches only 0.61, so the 93.7k-parameter model — sized for CPU latency
 before any accuracy number existed — now underfits its own training set, and
-capacity is the most likely next win. Per-segment voting (the operational
-question is "which drone is in this recording", not "this 0.8 ms window") is
-probably the cheapest remaining gain. Neither has been run, so neither is
-claimed — see [`docs/phase1_rf.md`](docs/phase1_rf.md).
+capacity is the most likely next win. Per-segment voting has now been implemented and
+measured, and it did not rescue AR — it showed the AR failure is systematic
+rather than noisy, which points at the same capacity/representation limit
+rather than at aggregation.
+
+Untried, in order of expected value, none of it run and none of it claimed:
+
+1. **Model capacity** — 93.7k parameters, sized for CPU latency before any
+   accuracy number existed; train accuracy reaches only 0.61.
+2. **Isolate the run-3 levers** — `n_fft=1024` at 32 windows, or `n_fft=256`
+   at 48 windows, would say which half of run 3's gain mattered.
+3. **Higher frequency resolution still** — `n_fft` 2048/4096 (19.5/9.8 kHz
+   per bin), at 2–4× the compute.
+
+Full analysis in [`docs/phase1_rf.md`](docs/phase1_rf.md).
 
 ### RF CPU latency — measured, on a busy box
 

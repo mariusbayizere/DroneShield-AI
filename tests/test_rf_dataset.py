@@ -339,3 +339,18 @@ def test_manifest_is_valid_json_with_expected_keys(tmp_path):
         payload = json.load(f)
     for key in ("window_samples", "stft", "segments", "n_windows", "source_raw_dir"):
         assert key in payload
+
+
+def test_window_segment_ids_aligns_with_window_labels(tmp_path):
+    """Per-segment voting depends on these two lists being in the same
+    dataset order, element for element."""
+    manifest = make_prepared_dir(tmp_path)
+    ds = RFWindowDataset(manifest, task="drone_type", n_fft=N_FFT, hop_length=HOP)
+    ids = ds.window_segment_ids()
+    labels = ds.window_labels()
+    assert len(ids) == len(labels) == len(ds)
+    # every window of a segment carries that segment's label
+    by_segment = {}
+    for sid, lab in zip(ids, labels):
+        by_segment.setdefault(sid, set()).add(lab)
+    assert all(len(v) == 1 for v in by_segment.values())

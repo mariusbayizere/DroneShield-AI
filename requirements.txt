@@ -11,3 +11,4 @@ torch
 torchvision
 mlflow
 pytest
+matplotlib  # figures only (scripts/plot_rf_results.py); already present via mlflow

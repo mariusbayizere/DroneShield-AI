@@ -311,6 +311,16 @@ class RFWindowDataset(Dataset):
             for pos, _ in self._index
         ]
 
+    def window_segment_ids(self) -> list[str]:
+        """Segment id of every window, in dataset order.
+
+        Pairs with `window_labels()` to let an evaluator group per-window
+        predictions back into the recordings they came from -- the unit an
+        operator actually cares about. Only meaningful alongside a
+        `DataLoader(shuffle=False)`.
+        """
+        return [self.entries[pos]["segment_id"] for pos, _ in self._index]
+
 
 def write_manifest(out_dir: str | Path, payload: dict) -> Path:
     """Write a preparation manifest and return its path."""

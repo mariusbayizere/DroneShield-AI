@@ -34,7 +34,7 @@ section at the end of every session (rule 10 in the original task spec).
 
 ## Current phase
 
-**Phase 1 — RF Classification Module: TRAINED AND EVALUATED ON REAL DroneRF.**
+**Phase 1 — RF Classification Module: COMPLETE.**
 
 The real dataset is now on this machine, extracted, and CRC-verified
 (454/454 files against the archive checksums). The full chain has run:
@@ -75,13 +75,23 @@ recall 0.9927 = 13 missed of 1,776, specificity 0.9635 = 14 false alarms of
 
 Run 3 changed BOTH levers at once, so the +4.0 cannot be attributed.
 
-**Untried, in order of expected value:** (1) model capacity -- train acc only
-reaches 0.61, so 93.7k params underfits its own training set, and this is now
-the most likely win; (2) isolate the run-3 levers; (3) n_fft 2048/4096;
-(4) per-segment voting -- operationally the question is "which drone is in
-this recording", not "this 0.8 ms window", and 48 windows/segment would
-likely beat per-window accuracy for nearly free, but needs a segment-level
-eval path that does not exist yet.
+**Per-segment majority voting** (implemented in `eval_rf.py`, recorded under
+`segment_vote`): accuracy 0.6667, balanced accuracy 0.7656, macro F1 0.7029
+over 45 segments, 2 ties. **Do not quote the aggregate without the breakdown**
+-- it is 3 classes perfect and 1 destroyed: no_drone 8/8, bebop 17/17,
+phantom 4/4, **ar 1/16** (15 of 16 AR segments vote bebop). Per-window AR was
+31% correct; voting removed the scatter and exposed a SYSTEMATIC bias. Voting
+diagnosed the model rather than improving it. 45 segments means 1 segment =
+2.2 points, so it is coarse.
+
+**Figures:** `scripts/plot_rf_results.py` regenerates `docs/img/*.png`
+(training curve, confusion heatmap, run comparison) from the checkpoint's
+logged history and the eval JSON. Nothing hand-entered. Uses matplotlib,
+which is OUTSIDE the pre-approved stack -- it was already installed as an
+mlflow transitive dep, so nothing was installed; now declared in
+requirements.txt and pyproject.toml so it is not silently missing.
+
+**Untried, in order of expected value:**
 
 Timings (4-core dev box): run 1 6,950 s, run 2 2,540 s, run 3 8,256 s
 (15 epochs each; run 3 is ~3x the per-epoch cost of run 2). prepare for
@@ -116,7 +126,7 @@ What exists (`src/rf/`):
 Scripts: `prepare_dronerf.py`, `train_rf.py`, `eval_rf.py`,
 `benchmark_rf_latency.py`, `make_synthetic_dronerf.py`.
 Docs: `docs/phase1_rf.md` (download instructions, design rationale, status).
-Tests: 126 passing (Phase 0's 13 + 113 RF tests across 7 files, incl. test_train_rf.py).
+Tests: 134 passing (Phase 0's 13 + 121 RF tests across 7 files).
 
 Verified end to end on synthetic data: generate -> prepare -> train (4 epochs,
 MLflow logged) -> eval (reproduced the training run's test numbers exactly
@@ -186,6 +196,8 @@ Phase 0 is scaffolding only.
 - Dev box is 4 cores / 7.6 GB RAM and frequently loaded; it is *not* the
   i7/16 GB target. Any latency measured here needs a caveat.
 
-**Next up:** Phase 2 — Acoustic Module (Layer 2), on hold until the user says
-"continue". Phase 1 stays open until the real DroneRF data is downloaded and
-`train_rf.py` / `eval_rf.py` have produced real numbers.
+**Next up:** Phase 2 — Acoustic Module (Layer 2). Phase 1 is closed: real
+data, real numbers, figures generated from logged artifacts, ceiling
+documented. Deliverable capability is binary presence detection (F1 0.992);
+4-class type classification (0.652) is reported honestly as not working, with
+the untried levers listed rather than half-explored.

@@ -16,6 +16,7 @@ Conventions:
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Sequence
 
 import numpy as np
@@ -173,6 +174,62 @@ def format_binary_report(report: dict) -> str:
         f"  TN {report['true_negative']}  FN {report['false_negative']}",
     ]
     return "\n".join(lines)
+
+
+def segment_vote_report(
+    y_true: Sequence[int],
+    y_pred: Sequence[int],
+    segment_ids: Sequence[str],
+    classes: Sequence[str],
+) -> dict:
+    """Majority-vote each segment's windows into one prediction per segment.
+
+    Per-window accuracy answers "can the model classify a 0.8 ms slice",
+    which is not the operational question -- a sensor sees a whole recording
+    and needs one answer for it. Windows from one segment are near-duplicates
+    of each other, so a per-window score also understates what a real
+    deployment could do: 48 weak, correlated votes still beat one.
+
+    This is *not* a second model and adds no training. It reports the same
+    predictions grouped by recording, so it must be read as a different
+    question about the same model, not a better score for the same question.
+
+    Ties are broken toward the lowest class index (deterministic), and the
+    tie count is returned so a result resting on coin-flips is visible rather
+    than hidden.
+
+    Returns a `classification_report` over segments, plus `n_segments`,
+    `n_ties`, and `windows_per_segment`.
+    """
+    if not (len(y_true) == len(y_pred) == len(segment_ids)):
+        raise ValueError("y_true, y_pred and segment_ids must be the same length")
+
+    votes: dict[str, np.ndarray] = {}
+    truth: dict[str, int] = {}
+    counts: dict[str, int] = defaultdict(int)
+    for actual, predicted, segment in zip(y_true, y_pred, segment_ids):
+        if segment not in votes:
+            votes[segment] = np.zeros(len(classes), dtype=np.int64)
+            truth[segment] = int(actual)
+        votes[segment][int(predicted)] += 1
+        counts[segment] += 1
+
+    order = list(votes)
+    segment_pred = []
+    n_ties = 0
+    for segment in order:
+        tally = votes[segment]
+        winner = int(tally.argmax())
+        if int((tally == tally[winner]).sum()) > 1:
+            n_ties += 1
+        segment_pred.append(winner)
+    segment_true = [truth[segment] for segment in order]
+
+    report = classification_report(segment_true, segment_pred, classes)
+    report["n_segments"] = len(order)
+    report["n_ties"] = n_ties
+    report["windows_per_segment"] = sorted(set(counts.values()))
+    return report
 
 
 def format_report(report: dict) -> str:

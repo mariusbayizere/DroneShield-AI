@@ -35,6 +35,7 @@ from src.rf.metrics import (  # noqa: E402
     format_binary_report,
     format_confusion_matrix,
     format_report,
+    segment_vote_report,
 )
 from src.rf.model import RFSpectrogramCNN  # noqa: E402
 
@@ -126,12 +127,26 @@ def main() -> int:
     if binary is not None:
         report["binary_presence"] = binary
 
+    # Same predictions, grouped back into the recordings they came from --
+    # the unit an operator actually sees. Requires shuffle=False above.
+    votes = segment_vote_report(y_true, y_pred, dataset.window_segment_ids(), classes)
+    report["segment_vote"] = votes
+
     print(format_report(report))
     print()
     print(format_confusion_matrix(report))
     if binary is not None:
         print()
         print(format_binary_report(binary))
+
+    print()
+    print(
+        f"Per-segment majority vote ({votes['n_segments']} segments, "
+        f"{votes['windows_per_segment']} windows each, {votes['n_ties']} ties):"
+    )
+    print(f"  accuracy          {votes['accuracy']:.4f}")
+    print(f"  balanced accuracy {votes['balanced_accuracy']:.4f}")
+    print(f"  macro F1          {votes['macro']['f1']:.4f}")
 
     out_path = Path(args.out) if args.out else Path("docs") / f"rf_eval_{task}_{args.split}.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
