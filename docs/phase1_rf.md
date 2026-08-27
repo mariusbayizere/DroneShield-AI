@@ -22,17 +22,29 @@ identification*, Data in Brief 26:104313, 2019).
 - **Size: over 40 GB.** On this network (tens of KB/s at times) budget hours,
   not minutes, and download it outside the session.
 
-Unpack every CSV into `data/raw/dronerf/` (flat, no subdirectories needed —
-the loader also recurses if you prefer subfolders):
+The download arrives as **23 `.rar` archives** (~3.8 GB compressed) in
+per-drone folders, not as loose CSVs. Extract them into `data/raw/dronerf/`;
+the archives are split per BUI and half and their contents do not collide, so
+a flat extraction is safe:
+
+```bash
+cd data/raw/dronerf
+find . -name '*.rar' -print0 | while IFS= read -r -d '' f; do
+    unrar e -o+ "$f" ./       # 'e' extracts flat; some archives nest a folder
+done
+```
 
 ```
 data/raw/dronerf/
-├── 00000H0.csv
-├── 00000L0.csv
-├── 00000H1.csv
-├── 00000L1.csv
+├── 00000H_0.csv
+├── 00000L_0.csv
+├── 00000H_1.csv
+├── 00000L_1.csv
 └── ... 454 files total
 ```
+
+The loader also recurses, so leaving the per-archive subfolders in place works
+too.
 
 Verify what landed before preparing anything:
 
@@ -44,7 +56,12 @@ print(len(find_unpaired('data/raw/dronerf')), 'unpaired files')"
 
 ### File naming
 
-`{BUI}{L|H}{segment_number}.csv`
+`{BUI}{L|H}_{segment_number}.csv` — e.g. `00000H_0.csv`, `10111L_12.csv`.
+
+**Note:** the Data in Brief paper writes this convention *without* the
+underscore (its example is `11010H3.csv`), but every file in the actual
+Mendeley release has one, and segment indices are 0-based. The loader accepts
+both forms; the real data uses the underscore.
 
 - **BUI** — 5-bit Binary Unique Identifier holding the ground truth.
 - **L / H** — which half of the band this receiver covered. Two NI-USRP

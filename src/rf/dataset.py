@@ -37,7 +37,12 @@ from torch.utils.data import Dataset
 from src.rf.labels import label_for_bui, order_labels
 from src.rf.preprocess import preprocess_window, standardize_raw
 
-FILENAME_PATTERN = re.compile(r"^(?P<bui>[01]{5})(?P<half>[LH])(?P<index>\d+)\.csv$", re.IGNORECASE)
+# The Data in Brief paper writes the convention as "11010H3.csv", but the
+# actual Mendeley release names its files "11010H_3.csv" -- underscore before
+# the segment index, which is 0-based. Accept both; the real files have it.
+FILENAME_PATTERN = re.compile(
+    r"^(?P<bui>[01]{5})(?P<half>[LH])_?(?P<index>\d+)\.csv$", re.IGNORECASE
+)
 
 MANIFEST_NAME = "manifest.json"
 

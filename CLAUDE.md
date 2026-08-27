@@ -120,10 +120,15 @@ Phase 0 is scaffolding only.
 - MLflow local store is SQLite-based (`mlflow.db`, gitignored), not the
   old `./mlruns` filesystem backend.
 
-- DroneRF file naming confirmed against the source paper (Data in Brief
-  26:104313): `{BUI}{L|H}{segment}.csv`, 227 segments x 2 halves = 454 files,
-  1,000,000 samples per half, >40 GB total. Do not assume an underscore in the
-  filename — there isn't one.
+- DroneRF real-release facts (verified against the download itself, which
+  overrides the paper on one point):
+  - Ships as **23 `.rar` archives** (~3.8 GB) in per-drone folders, not loose
+    CSVs. Extract flat with `unrar e`; contents do not collide.
+  - Filenames are `{BUI}{L|H}_{segment}.csv` — **with** an underscore, and
+    0-based indices (`00000H_0.csv`). The Data in Brief paper's example
+    (`11010H3.csv`) omits it and is wrong for the release. The loader regex
+    accepts both.
+  - 227 segments x 2 halves = 454 CSVs, 1,000,000 samples per half.
 - Dev box is 4 cores / 7.6 GB RAM and frequently loaded; it is *not* the
   i7/16 GB target. Any latency measured here needs a caveat.
 

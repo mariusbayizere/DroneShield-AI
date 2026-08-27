@@ -36,31 +36,55 @@ def write_csv(path, values, values_per_row=64):
     np.savetxt(path, values[:n_full].reshape(-1, values_per_row), delimiter=",", fmt="%.4f")
 
 
-def make_raw_dir(tmp_path, buis=("00000", "10000", "11000"), segments=2, n_samples=1024):
+def make_raw_dir(
+    tmp_path, buis=("00000", "10000", "11000"), segments=2, n_samples=1024, separator="_"
+):
     raw = tmp_path / "raw"
-    raw.mkdir()
+    raw.mkdir(parents=True)
     rng = np.random.default_rng(0)
     for bui in buis:
         for index in range(1, segments + 1):
             for half in ("L", "H"):
                 values = rng.normal(0, 1, size=n_samples).astype(np.float32)
-                write_csv(raw / f"{bui}{half}{index}.csv", values)
+                write_csv(raw / f"{bui}{half}{separator}{index}.csv", values)
     return raw
 
 
 # ---------------------------------------------------------------- discovery
 
 
-def test_discover_pairs_l_and_h_halves(tmp_path):
-    raw = make_raw_dir(tmp_path)
+@pytest.mark.parametrize("separator", ["_", ""])
+def test_discover_pairs_l_and_h_halves(tmp_path, separator):
+    """The Mendeley release uses '00000H_0.csv'; the paper writes '00000H0.csv'."""
+    raw = make_raw_dir(tmp_path, separator=separator)
     segments = discover_segments(raw)
     assert len(segments) == 6  # 3 BUIs x 2 segments
     for ref in segments:
-        assert ref.low_path.name.endswith(f"L{ref.index}.csv")
-        assert ref.high_path.name.endswith(f"H{ref.index}.csv")
+        assert ref.low_path.name.endswith(f"L{separator}{ref.index}.csv")
+        assert ref.high_path.name.endswith(f"H{separator}{ref.index}.csv")
     assert {s.segment_id for s in segments} == {
         "00000_1", "00000_2", "10000_1", "10000_2", "11000_1", "11000_2",
     }
+
+
+def test_segment_id_is_naming_independent(tmp_path):
+    """Both filename forms must yield the same segment ids, so a mixed
+    directory cannot silently produce two entries for one recording."""
+    underscored = discover_segments(make_raw_dir(tmp_path / "a", separator="_"))
+    plain = discover_segments(make_raw_dir(tmp_path / "b", separator=""))
+    assert {s.segment_id for s in underscored} == {s.segment_id for s in plain}
+
+
+def test_discover_finds_csvs_in_subdirectories(tmp_path):
+    """Some DroneRF archives unpack into a per-archive subfolder."""
+    raw = tmp_path / "raw"
+    (raw / "RF Data_10000_L").mkdir(parents=True)
+    (raw / "RF Data_10000_H").mkdir(parents=True)
+    rng = np.random.default_rng(0)
+    write_csv(raw / "RF Data_10000_L" / "10000L_0.csv", rng.normal(0, 1, 512).astype(np.float32))
+    write_csv(raw / "RF Data_10000_H" / "10000H_0.csv", rng.normal(0, 1, 512).astype(np.float32))
+    segments = discover_segments(raw)
+    assert [s.segment_id for s in segments] == ["10000_0"]
 
 
 def test_discover_ignores_non_dronerf_filenames(tmp_path):
