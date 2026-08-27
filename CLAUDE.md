@@ -34,6 +34,53 @@ section at the end of every session (rule 10 in the original task spec).
 
 ## Current phase
 
+**Phase 1 — RF Classification Module: CODE COMPLETE, awaiting real data.**
+
+The whole RF pipeline is written, tested, and verified end to end — but only
+on synthetic fixtures. **The real DroneRF download is not on this machine, so
+no accuracy number has been measured or claimed.** Latency has been measured.
+
+What exists (`src/rf/`):
+- `labels.py` — decodes DroneRF's 5-bit BUI structurally (bit 0 = drone
+  present, bits 1-2 = model, bits 3-4 = flight mode), not against a hardcoded
+  whitelist. Three tasks: `binary`, `drone_type` (default), `flight_mode`.
+- `preprocess.py` — raw samples -> `(2, 129, 128)` log-power STFT
+  spectrogram. The two 40 MHz receiver halves (L/H) of the 2.4 GHz band are
+  two *channels of one observation*, not two samples. Same function at train
+  and inference time (no train/serve skew).
+- `dataset.py` — L/H pair discovery, windowing, memory-mapped shards,
+  `RFWindowDataset`, and `split_segments`, which splits **by segment, never by
+  window** (windows from one 0.025 s recording are near-duplicates; a
+  per-window split would leak and inflate every number).
+- `model.py` — `RFSpectrogramCNN`, 93,700 params, sized for the CPU target.
+- `detector.py` — `RFDetector` -> `ModalityOutput`, latency covers
+  preprocessing + forward. `RFDetector.untrained()` for benchmarks, always
+  tagged `metadata["weights"] = "untrained_random_init"`.
+- `metrics.py` — numpy-only confusion matrix / P-R-F1 / balanced accuracy
+  (sklearn is *not* on the approved dep list, so it was not used).
+
+Scripts: `prepare_dronerf.py`, `train_rf.py`, `eval_rf.py`,
+`benchmark_rf_latency.py`, `make_synthetic_dronerf.py`.
+Docs: `docs/phase1_rf.md` (download instructions, design rationale, status).
+Tests: 106 passing (Phase 0's 13 + 93 RF tests across 6 new files).
+
+Verified end to end on synthetic data: generate -> prepare -> train (4 epochs,
+MLflow logged) -> eval (reproduced the training run's test numbers exactly
+from the checkpoint's stored split) -> benchmark.
+
+**Measured RF latency** (200 reps, full path): 72.7 ms mean / 70.3 median at
+1 thread; 54.4 / 52.4 at 2 threads. **Upper bounds only** — the dev box ran at
+load average 4-8 on 4 cores with ~1.5 GB free, runs varied 2x, and 4 threads
+was slower than 2 (contention). The benchmark now records load average and
+free RAM into `docs/rf_latency.json`. Re-measure on an idle target. Forward
+pass is ~90% of cost -> real optimization headroom, deliberately not taken yet
+(it is an accuracy/latency trade-off to decide against real data).
+
+**To get real numbers:** download DroneRF (>40 GB, CC BY 4.0,
+doi:10.17632/f4c2b4n755.1) into `data/raw/dronerf/`, then run
+`prepare_dronerf.py` -> `train_rf.py` -> `eval_rf.py`. Full instructions in
+`docs/phase1_rf.md`.
+
 **Phase 0 — Project skeleton: COMPLETE.**
 
 What exists right now:
@@ -73,6 +120,13 @@ Phase 0 is scaffolding only.
 - MLflow local store is SQLite-based (`mlflow.db`, gitignored), not the
   old `./mlruns` filesystem backend.
 
-**Next up:** Phase 1 — RF Classification Module (Layer 1), on hold until
-the user says "continue". Will need DroneRF dataset manually placed in
-`data/raw/dronerf/` — exact instructions to be given at that phase.
+- DroneRF file naming confirmed against the source paper (Data in Brief
+  26:104313): `{BUI}{L|H}{segment}.csv`, 227 segments x 2 halves = 454 files,
+  1,000,000 samples per half, >40 GB total. Do not assume an underscore in the
+  filename — there isn't one.
+- Dev box is 4 cores / 7.6 GB RAM and frequently loaded; it is *not* the
+  i7/16 GB target. Any latency measured here needs a caveat.
+
+**Next up:** Phase 2 — Acoustic Module (Layer 2), on hold until the user says
+"continue". Phase 1 stays open until the real DroneRF data is downloaded and
+`train_rf.py` / `eval_rf.py` have produced real numbers.

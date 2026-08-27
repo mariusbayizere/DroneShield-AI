@@ -16,16 +16,39 @@ paths:
   weights: "weights"
 
 rf:
-  sample_rate_hz: 40000000 # 40 MSPS, placeholder until DroneRF specifics confirmed in Phase 1
-  bands_mhz: [433, 900, 2400, 5800]
+  # DroneRF (doi:10.17632/f4c2b4n755.1): two receivers each cover one 40 MHz
+  # half of the 80 MHz 2.4 GHz ISM band, 1,000,000 samples per half per
+  # segment. The two halves are the two input channels of every example.
+  sample_rate_hz: 40000000 # 40 MSPS per receiver
+  band_mhz: 2400
+  half_bandwidth_mhz: 40
+  dataset:
+    raw_dir: "data/raw/dronerf"
+    processed_dir: "data/processed/dronerf"
+    samples_per_part: 1000000 # documented DroneRF value; loader does not rely on it
+    windows_per_segment: 32 # windows cut per segment during preparation
+    task: "drone_type" # binary | drone_type | flight_mode
+    val_fraction: 0.15
+    test_fraction: 0.20
+    seed: 0
   stft:
     n_fft: 256
     window: "hann"
     hop_length: 128 # 50% overlap
+    frames: 128 # target STFT frames per example
+    # (frames - 1) * hop_length + n_fft -- keep in sync with the three above.
+    window_samples: 16512
   model:
     conv_filters: [32, 64, 128]
     kernel_size: 3
     dropout: 0.3
+  train:
+    batch_size: 64
+    epochs: 15
+    lr: 0.001
+    weight_decay: 0.0001
+    num_workers: 2
+    class_weighting: true # DroneRF is imbalanced (Phantom: 21 of 227 segments)
   weights_path: "weights/rf_cnn.pt"
 
 acoustic:

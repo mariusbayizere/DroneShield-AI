@@ -11,15 +11,16 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phase 0 (project skeleton) — complete
+## Status: Phase 1 (RF classification) — code complete, awaiting real data
 
-No detection, fusion, or intent-classification model exists yet. This phase
-is scaffolding: repo structure, shared schema, config system, and
-experiment tracking, proven end-to-end with a stub pipeline test.
+The RF module is fully implemented and verified end to end, but **only on
+synthetic fixtures**: the real DroneRF download (>40 GB) is not on this
+machine yet, so **no accuracy number has been measured and none is claimed**.
+CPU latency *has* been measured — see [Honest numbers](#honest-numbers).
 
 | Module | Status |
 |---|---|
-| RF (Layer 1) | Not started |
+| RF (Layer 1) | Code complete; awaiting DroneRF download for real numbers |
 | Acoustic (Layer 2) | Not started |
 | Visual / YOLOv8 (Layer 3) | Not started |
 | Sensor fusion (Layer 4) | Not started (stub only, see below) |
@@ -49,8 +50,29 @@ two modules will say "SIMULATION DATA — not field validated."**
   whatever came in. This exists only to prove the schema-based wiring works
   before any real model is trained — it is throwaway scaffolding, not a
   detector.
-- **Tests**: 13 unit tests across `test_schema.py`, `test_config.py`,
-  `test_tracking.py`, `test_pipeline_stub.py`. All passing (see below).
+- **RF module (`src/rf/`, Phase 1)** — real public dataset (DroneRF), not
+  simulation:
+  - `labels.py` decodes the dataset's 5-bit BUI ground-truth codes into three
+    selectable tasks (`binary`, `drone_type`, `flight_mode`).
+  - `preprocess.py` turns raw samples into `(2, 129, 128)` log-power STFT
+    spectrograms — the two 40 MHz receiver halves of the 2.4 GHz band become
+    two channels of one observation. Used identically at training and
+    inference time, so there is no train/serve skew.
+  - `dataset.py` discovers L/H file pairs, cuts them into memory-mapped
+    window shards, and **splits by segment rather than by window** so
+    near-duplicate windows cannot leak from train into test.
+  - `model.py` — a 93,700-parameter CNN sized for the CPU-only target.
+  - `detector.py` — `RFDetector` emitting `ModalityOutput` with *measured*
+    end-to-end latency (preprocessing included, not just the forward pass).
+  - `metrics.py` — numpy-only confusion matrix / P-R-F1 / balanced accuracy,
+    so the definition behind every reported number is checked in.
+- **RF scripts**: `prepare_dronerf.py`, `train_rf.py`, `eval_rf.py`,
+  `benchmark_rf_latency.py`, plus `make_synthetic_dronerf.py` for running the
+  pipeline without the 40 GB download. Full instructions in
+  [`docs/phase1_rf.md`](docs/phase1_rf.md).
+- **Tests**: 106 unit tests across the Phase 0 files plus `test_rf_labels.py`,
+  `test_rf_preprocess.py`, `test_rf_dataset.py`, `test_rf_model.py`,
+  `test_rf_metrics.py`, `test_rf_detector.py`. All passing (see below).
 
 ## Setup (verified on a fresh clone)
 
@@ -85,14 +107,36 @@ after being asked about per the project's dependency policy.
 pytest tests/ -v
 ```
 
-Current result: **13 passed**, 0 failed (last verified 2026-08-24).
+Current result: **106 passed**, 0 failed (last verified 2026-08-27).
 
 ## Honest numbers
 
-None yet — no model has been trained or evaluated. This section will be
-filled in, phase by phase, with real measured accuracy/latency numbers
-(and will say so plainly if they come in worse than the original design
-doc's projections).
+### RF accuracy — not measured yet
+
+No accuracy, precision, recall, or F1 figure exists for the RF module. The
+real DroneRF dataset is not on this machine, and the only numbers the pipeline
+has produced came from fabricated smoke-test data, which means nothing. The
+eval script (`scripts/eval_rf.py`) is checked in and ready; the moment
+`data/raw/dronerf/` is populated it produces the first real numbers, and they
+get reported here exactly as measured.
+
+### RF CPU latency — measured, on a busy box
+
+Full path (STFT preprocessing + CNN forward), `(2, 16512)` input, 200 reps:
+
+| torch threads | end-to-end mean | median | p95 |
+|---|---|---|---|
+| 1 | 72.7 ms | 70.3 ms | 98.8 ms |
+| 2 | 54.4 ms | 52.4 ms | 76.4 ms |
+
+**These are upper bounds, not the target's figures.** The dev box is a 4-core
+machine with ~1.5 GB free RAM that sat at load average 4–8 during measurement;
+runs varied by 2× and 4 threads came out *slower* than 2, which is contention,
+not scaling. The benchmark records load average and free memory into
+`docs/rf_latency.json` so no figure can be quoted without its conditions.
+Re-measure on an idle i7 target before treating any of it as the real latency.
+The forward pass is ~90% of the cost, so there is clear headroom — see the
+follow-ups in [`docs/phase1_rf.md`](docs/phase1_rf.md).
 
 ## Repo structure
 

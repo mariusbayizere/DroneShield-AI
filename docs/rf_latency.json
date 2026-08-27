@@ -1,0 +1,140 @@
+{
+  "measured_on": {
+    "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "python": "3.11.9",
+    "torch": "2.12.0+cpu",
+    "default_torch_threads": 2,
+    "cpu_count": 4,
+    "load_average": {
+      "1min": 8.21875,
+      "5min": 5.2353515625,
+      "15min": 4.037109375
+    },
+    "contended": true,
+    "mem_total_gb": 7.64,
+    "mem_available_gb": 1.45
+  },
+  "model": {
+    "parameters": 93700,
+    "weights": "untrained_random_init",
+    "task": "drone_type",
+    "classes": [
+      "no_drone",
+      "bebop",
+      "ar",
+      "phantom"
+    ]
+  },
+  "input": {
+    "window_samples": 16512,
+    "sample_rate_hz": 40000000,
+    "window_seconds": 0.0004128,
+    "stft": {
+      "n_fft": 256,
+      "window": "hann",
+      "hop_length": 128,
+      "frames": 128,
+      "window_samples": 16512
+    }
+  },
+  "runs": [
+    {
+      "threads": 1,
+      "reps": 200,
+      "reported_latency_ms": 51.63805199845228,
+      "end_to_end": {
+        "mean_ms": 63.59143513524032,
+        "median_ms": 62.1213499980513,
+        "p95_ms": 77.36456270285994,
+        "p99_ms": 94.04332917212741,
+        "min_ms": 49.63781000697054,
+        "max_ms": 98.36732898838818,
+        "std_ms": 8.360149062620676
+      },
+      "preprocess_only": {
+        "mean_ms": 3.32711313458276,
+        "median_ms": 3.226401502615772,
+        "p95_ms": 4.238132903992664,
+        "p99_ms": 4.622142391890519,
+        "min_ms": 2.492965999408625,
+        "max_ms": 4.739634008728899,
+        "std_ms": 0.5257849043804572
+      },
+      "forward_only": {
+        "mean_ms": 55.81522271015274,
+        "median_ms": 54.544681988772936,
+        "p95_ms": 65.55123110520071,
+        "p99_ms": 82.74669553429695,
+        "min_ms": 43.31028800515924,
+        "max_ms": 92.10404098848812,
+        "std_ms": 6.379043250143331
+      }
+    },
+    {
+      "threads": 2,
+      "reps": 200,
+      "reported_latency_ms": 50.888997997390106,
+      "end_to_end": {
+        "mean_ms": 56.761868984249304,
+        "median_ms": 47.89553949376568,
+        "p95_ms": 117.46634769224329,
+        "p99_ms": 221.4163137039577,
+        "min_ms": 29.423495987430215,
+        "max_ms": 358.9912450115662,
+        "std_ms": 36.67073608512614
+      },
+      "preprocess_only": {
+        "mean_ms": 3.9620344348077197,
+        "median_ms": 3.568364496459253,
+        "p95_ms": 6.9731870426039615,
+        "p99_ms": 9.405757308268218,
+        "min_ms": 2.3128499888116494,
+        "max_ms": 11.695353998220526,
+        "std_ms": 1.297659473609135
+      },
+      "forward_only": {
+        "mean_ms": 55.575275636074366,
+        "median_ms": 43.95156749524176,
+        "p95_ms": 120.64644255660814,
+        "p99_ms": 165.81730486577706,
+        "min_ms": 26.255185992340557,
+        "max_ms": 195.369548004237,
+        "std_ms": 31.106676776039738
+      }
+    },
+    {
+      "threads": 4,
+      "reps": 200,
+      "reported_latency_ms": 185.32750599842984,
+      "end_to_end": {
+        "mean_ms": 139.50660294482077,
+        "median_ms": 85.8919974998571,
+        "p95_ms": 438.7765214036334,
+        "p99_ms": 597.0278253257854,
+        "min_ms": 30.90382400841918,
+        "max_ms": 743.8961169973481,
+        "std_ms": 134.37146518547277
+      },
+      "preprocess_only": {
+        "mean_ms": 32.80961074458901,
+        "median_ms": 25.01135249622166,
+        "p95_ms": 83.88234420126537,
+        "p99_ms": 125.87246730879976,
+        "min_ms": 3.6116169940214604,
+        "max_ms": 157.93598900199868,
+        "std_ms": 25.390386121700207
+      },
+      "forward_only": {
+        "mean_ms": 119.41104762961913,
+        "median_ms": 108.51670749252662,
+        "p95_ms": 230.17706839964333,
+        "p99_ms": 305.8551970317779,
+        "min_ms": 38.09501299110707,
+        "max_ms": 430.1669499982381,
+        "std_ms": 59.74855295381887
+      }
+    }
+  ],
+  "note": "End-to-end covers STFT preprocessing plus the CNN forward pass, which is what ModalityOutput.latency_ms reports. Accuracy is not measured here -- see scripts/eval_rf.py."
+}

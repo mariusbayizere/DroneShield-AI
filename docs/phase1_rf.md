@@ -1,0 +1,216 @@
+# Phase 1 — RF Classification Module (Layer 1)
+
+Classifies drone presence and type from raw 2.4 GHz RF samples using the
+public **DroneRF** dataset, and emits a `ModalityOutput` for the fusion layer.
+
+**Data status: real public dataset — not simulation.** The code is complete
+and verified end to end, but **on synthetic fixtures only**: the real DroneRF
+download is not yet on this machine, so **no accuracy number has been measured
+and none is claimed**. See [Status](#status) below.
+
+---
+
+## 1. Getting the data
+
+DroneRF (Al-Sa'd, Allahham, Mohamed, Al-Ali, Khattab, Erbad — *DroneRF
+dataset: A dataset of drones for RF-based detection, classification and
+identification*, Data in Brief 26:104313, 2019).
+
+- **Download:** <https://data.mendeley.com/datasets/f4c2b4n755/1>
+  (DOI [10.17632/f4c2b4n755.1](https://doi.org/10.17632/f4c2b4n755.1))
+- **Licence:** CC BY 4.0 — free to use with attribution.
+- **Size: over 40 GB.** On this network (tens of KB/s at times) budget hours,
+  not minutes, and download it outside the session.
+
+Unpack every CSV into `data/raw/dronerf/` (flat, no subdirectories needed —
+the loader also recurses if you prefer subfolders):
+
+```
+data/raw/dronerf/
+├── 00000H0.csv
+├── 00000L0.csv
+├── 00000H1.csv
+├── 00000L1.csv
+└── ... 454 files total
+```
+
+Verify what landed before preparing anything:
+
+```bash
+python -c "from src.rf.dataset import discover_segments, find_unpaired; \
+s=discover_segments('data/raw/dronerf'); print(len(s), 'paired segments'); \
+print(len(find_unpaired('data/raw/dronerf')), 'unpaired files')"
+```
+
+### File naming
+
+`{BUI}{L|H}{segment_number}.csv`
+
+- **BUI** — 5-bit Binary Unique Identifier holding the ground truth.
+- **L / H** — which half of the band this receiver covered. Two NI-USRP
+  receivers each cover 40 MHz of the 80 MHz 2.4 GHz ISM band: `L` = lower
+  half, `H` = upper half. **Both halves are one observation**, so the module
+  treats them as two channels, not two samples.
+- **segment number** — sequential index within that BUI.
+
+The paper's own example: `11010H3.csv` is segment 3, upper half, of a Phantom
+in flight mode 3.
+
+### BUI decoding
+
+`src/rf/labels.py` decodes the 5 bits structurally rather than matching a
+hardcoded list, so any BUI actually present in the download is handled:
+
+| bits | meaning |
+|---|---|
+| bit 0 | drone present (`0` = background RF only, `1` = drone) |
+| bits 1–2 | drone model: `00` Bebop, `01` AR, `10` Phantom |
+| bits 3–4 | flight mode index → mode 1–4 |
+
+Flight modes: 1 = on & connected, 2 = hovering, 3 = flying, 4 = flying with
+video. The public release is generally reported as 10 distinct BUIs
+(background, 4 Bebop modes, 4 AR modes, 1 Phantom mode) across **227
+segments** — Bebop 84, AR 81, Phantom 21, background 41 — each 1,000,000
+samples per half. Nothing in the code depends on those counts.
+
+### Three classification tasks
+
+Selected with `rf.dataset.task` or `--task`; the prepared shards are
+task-agnostic, so switching tasks needs **no** re-preparation.
+
+| task | classes |
+|---|---|
+| `binary` | `no_drone`, `drone` |
+| `drone_type` (default) | `no_drone`, `bebop`, `ar`, `phantom` |
+| `flight_mode` | `no_drone`, `bebop_connected` … `phantom_flying_video` |
+
+---
+
+## 2. Running the pipeline
+
+```bash
+# 1. Cut the CSVs into windowed .npy shards + manifest.json (run once).
+python scripts/prepare_dronerf.py
+
+# 2. Train. Splits are grouped by segment; selection is on validation macro F1.
+python scripts/train_rf.py --task drone_type
+
+# 3. Evaluate on the held-out segments recorded in the checkpoint.
+python scripts/eval_rf.py --split test
+
+# 4. Measure CPU latency (project rule 3).
+python scripts/benchmark_rf_latency.py
+```
+
+Steps 2–4 log to the local MLflow store (`sqlite:///mlflow.db`); pass
+`--no-mlflow` to skip. `eval_rf.py` writes `docs/rf_eval_<task>_<split>.json`
+and `benchmark_rf_latency.py` writes `docs/rf_latency.json`.
+
+### Without the real download
+
+`scripts/make_synthetic_dronerf.py` fabricates DroneRF-named CSVs so the whole
+pipeline runs today. **Its output is not real data and any accuracy measured
+on it is meaningless** — it exists to prove the code path works.
+
+```bash
+python scripts/make_synthetic_dronerf.py --out data/raw/dronerf_synthetic
+python scripts/prepare_dronerf.py --raw-dir data/raw/dronerf_synthetic \
+    --out data/processed/dronerf_synthetic --windows-per-segment 4
+python scripts/train_rf.py --manifest data/processed/dronerf_synthetic/manifest.json \
+    --epochs 4 --out weights/rf_cnn_synthetic.pt
+```
+
+---
+
+## 3. Design decisions and why
+
+**Two receiver halves = two input channels.** A `(2, F, T)` spectrogram keeps
+the L/H pairing intact and yields one RF decision per observation, which is
+what `ModalityOutput` and the fusion layer expect. Treating the halves as
+independent samples would double the apparent dataset size while destroying
+the pairing.
+
+**Windows of 16,512 samples.** Chosen so the STFT (`n_fft=256`, `hop=128`,
+`center=False`) lands on exactly 128 frames: `(frames-1)*hop + n_fft`. That is
+0.413 ms of RF at 40 MSPS, giving ~60 windows per segment half and a compact
+`(2, 129, 128)` model input. `window_samples` in the config must stay
+consistent with the other three values — a test enforces this.
+
+**Splits are grouped by segment, never by window.** Windows cut from one
+0.025 s recording are near-duplicates. A random per-window split would put
+near-copies of test windows in training and inflate every reported number.
+`split_segments` splits each class's *segments* independently, and guarantees
+at least one training segment per class so a rare class cannot vanish.
+
+**Model selection on validation macro F1, not accuracy.** DroneRF is
+imbalanced (Phantom is 21 of 227 segments); accuracy would reward ignoring the
+rare classes. `eval_rf.py` reports balanced accuracy alongside raw accuracy
+for the same reason.
+
+**The checkpoint stores its own split.** `eval_rf.py` reads the exact test
+segment ids from the checkpoint instead of re-deriving a split from the
+current config, so held-out really means held-out even if the config changes.
+
+**Per-example normalization, no dataset statistics.** Raw amplitudes are
+standardized per window and spectrograms per channel, so a live detector needs
+no calibration state to match training conditions — and absolute receiver gain,
+which carries no class information, is removed.
+
+**Metrics are numpy, not scikit-learn.** sklearn is not on the project's
+pre-approved dependency list, and confusion matrix / P-R-F1 is a small amount
+of arithmetic. `src/rf/metrics.py` keeps the exact definition behind every
+reported number checked in next to it.
+
+**Memory.** Nothing loads more than one segment half (~4 MB) during
+preparation, and `RFWindowDataset` memory-maps shards. Peak RSS stays near one
+shard regardless of dataset size — necessary on a 16 GB target and doubly so
+on this 8 GB dev box.
+
+---
+
+## 4. Status
+
+### Accuracy — not measured
+
+**No accuracy, precision, recall, or F1 number exists for this module yet**,
+because the real DroneRF data is not on this machine. The synthetic smoke run
+produced numbers (0.625 accuracy on 32 fabricated windows after 4 epochs);
+they are noise from fake data and are recorded here only to show the pipeline
+executes. They are not a result.
+
+Once `data/raw/dronerf/` is populated, steps 1–3 above produce the first real
+numbers, and they get reported here and in the README exactly as measured.
+
+### Latency — measured, but on a contended box
+
+`docs/rf_latency.json`, 200 reps + 20 warmup, `(2, 16512)` input through the
+full path (STFT preprocessing + CNN forward), 93,700-parameter model:
+
+| torch threads | end-to-end mean | median | p95 | preprocess | forward |
+|---|---|---|---|---|---|
+| 1 | 72.7 ms | 70.3 ms | 98.8 ms | 3.5 ms | 64.8 ms |
+| 2 | 54.4 ms | 52.4 ms | 76.4 ms | 3.7 ms | 43.0 ms |
+
+**Caveat, and it is a large one:** the dev box is a 4-core machine with ~1.5 GB
+free RAM that was running at load average 4–8 throughout. These are upper
+bounds under contention, not the i7 target's figures — repeated runs varied by
+2× and the 4-thread case was *slower* than 2-thread, which is a contention
+artifact. The benchmark now records load average and free memory into its JSON
+so no number can be quoted without its conditions. **Re-measure on an idle
+target before treating any of this as the module's latency.**
+
+### Known limitations / follow-ups
+
+1. **The forward pass is ~90% of latency.** The first conv block runs 32
+   channels over the full 129×128 map. An early stride or a narrower first
+   block would likely cut this several-fold. Not done yet — it is a real
+   accuracy/latency trade-off that should be decided against measured accuracy
+   on real data, not guessed at now.
+2. **Duty cycle.** One window covers 0.413 ms of RF but costs tens of ms to
+   classify, so continuous coverage is not possible at this window size —
+   the module is a periodic sampler. Worth revisiting alongside (1).
+3. **Windows per segment defaults to 32** (`rf.dataset.windows_per_segment`),
+   ~7,300 examples over 227 segments. Raise it for more data at a linear cost
+   in disk (~1 GB at 32) and preparation time.
+4. **`flight_mode` on the real data will have at most one Phantom mode**, so
+   that task's Phantom classes will be sparse or absent. Expected, not a bug.
