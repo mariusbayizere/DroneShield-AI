@@ -76,12 +76,56 @@ def build_datasets(manifest_path: Path, task: str, cfg, args):
     return datasets, splits, classes, stft, manifest
 
 
-def class_weights_for(dataset: RFWindowDataset, classes: list[str]) -> torch.Tensor:
-    """Inverse-frequency class weights, normalized to mean 1."""
+CLASS_WEIGHT_MODES = ("none", "inverse", "sqrt")
+
+
+def class_weights_for(
+    dataset: RFWindowDataset, classes: list[str], mode: str = "inverse"
+) -> torch.Tensor | None:
+    """Class weights for the loss, normalized to mean 1.
+
+    ``inverse`` is plain inverse-frequency. On DroneRF that gives Phantom
+    (448 train windows) ~3.9x Bebop's (1,728) weight, which is strong enough
+    that a small logit shift flips the rare classes wholesale -- the first
+    real run oscillated between predicting almost-all-Bebop and almost-all-
+    Phantom while train loss fell monotonically.
+
+    ``sqrt`` takes the square root of the inverse frequency, which keeps the
+    ordering (rare classes still count for more) but compresses the ratio to
+    ~2.0x, trading some rare-class recall for a loss surface that does not
+    swing the decision boundary every epoch.
+    """
+    if mode == "none":
+        return None
+    if mode not in CLASS_WEIGHT_MODES:
+        raise ValueError(f"class weighting mode must be one of {CLASS_WEIGHT_MODES}, got {mode!r}")
     counts = dataset.label_counts()
     freq = np.array([max(counts.get(name, 0), 1) for name in classes], dtype=np.float64)
     weights = freq.sum() / (len(classes) * freq)
+    if mode == "sqrt":
+        weights = np.sqrt(weights)
     return torch.tensor(weights / weights.mean(), dtype=torch.float32)
+
+
+def resolve_weight_mode(configured) -> str:
+    """Accept the legacy boolean config as well as the named modes."""
+    if isinstance(configured, bool):
+        return "inverse" if configured else "none"
+    return str(configured)
+
+
+def save_checkpoint(path: Path, payload: dict) -> None:
+    """Write a checkpoint atomically.
+
+    Training runs for hours on the CPU target, so a crash or an unclean
+    shutdown mid-write must not leave a truncated .pt behind that later loads
+    as garbage -- write to a sibling temp file and rename, which is atomic on
+    the same filesystem.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(payload, tmp)
+    tmp.replace(path)
 
 
 @torch.inference_mode()
@@ -117,6 +161,19 @@ def main() -> int:
     parser.add_argument("--run-name", default=None)
     parser.add_argument("--no-mlflow", action="store_true", help="skip MLflow logging")
     parser.add_argument("--num-threads", type=int, default=None, help="torch CPU threads")
+    parser.add_argument(
+        "--class-weighting",
+        default=None,
+        choices=list(CLASS_WEIGHT_MODES),
+        help="loss class weighting (default: from config)",
+    )
+    parser.add_argument(
+        "--lr-schedule",
+        default="none",
+        choices=["none", "cosine"],
+        help="cosine anneals lr -> --lr-min over the run",
+    )
+    parser.add_argument("--lr-min", type=float, default=1e-5, help="final lr for --lr-schedule cosine")
     args = parser.parse_args()
 
     manifest_path = Path(args.manifest)
@@ -163,9 +220,21 @@ def main() -> int:
     )
     print(f"Model: {model.num_parameters():,} trainable parameters")
 
-    weights = class_weights_for(datasets["train"], classes) if train_cfg.class_weighting else None
+    weight_mode = args.class_weighting or resolve_weight_mode(train_cfg.class_weighting)
+    weights = class_weights_for(datasets["train"], classes, weight_mode)
+    if weights is None:
+        print(f"Class weighting: {weight_mode}")
+    else:
+        shown = "  ".join(f"{c}={w:.3f}" for c, w in zip(classes, weights.tolist()))
+        print(f"Class weighting: {weight_mode}  ({shown})")
     criterion = nn.CrossEntropyLoss(weight=weights)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+    scheduler = None
+    if args.lr_schedule == "cosine":
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=args.epochs, eta_min=args.lr_min
+        )
+        print(f"LR schedule: cosine {args.lr:g} -> {args.lr_min:g} over {args.epochs} epochs")
 
     run_name = args.run_name or f"rf_{args.task}"
     mlflow_run = None
@@ -191,7 +260,9 @@ def main() -> int:
                     "window_samples": manifest["window_samples"],
                     "n_fft": stft["n_fft"],
                     "hop_length": stft["hop_length"],
-                    "class_weighting": bool(train_cfg.class_weighting),
+                    "class_weighting": weight_mode,
+                    "lr_schedule": args.lr_schedule,
+                    "lr_min": args.lr_min if args.lr_schedule != "none" else None,
                     "train_windows": len(datasets["train"]),
                     "source_raw_dir": manifest.get("source_raw_dir", "unknown"),
                     "model_parameters": model.num_parameters(),
@@ -206,6 +277,34 @@ def main() -> int:
     best_epoch = -1
     history = []
     started = time.perf_counter()
+
+    def checkpoint_payload(
+        *, state_dict, best_epoch, history, test_report, train_seconds, complete
+    ) -> dict:
+        """Everything eval_rf.py needs, plus provenance.
+
+        ``complete`` is False for the per-epoch snapshots written mid-run, so
+        a checkpoint left behind by an interrupted run is self-identifying
+        rather than silently passing as a finished result.
+        """
+        return {
+            "state_dict": state_dict,
+            "hyperparameters": model.hyperparameters(),
+            "classes": classes,
+            "task": args.task,
+            "stft": {**stft, "window_samples": manifest["window_samples"]},
+            "splits": splits,
+            "manifest": str(manifest_path.resolve()),
+            "source_raw_dir": manifest.get("source_raw_dir", "unknown"),
+            "best_epoch": best_epoch,
+            "history": history,
+            "test_report": test_report,
+            "train_seconds": train_seconds,
+            "training_complete": complete,
+            "class_weighting": weight_mode,
+            "lr": args.lr,
+            "lr_schedule": args.lr_schedule,
+        }
 
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -227,7 +326,12 @@ def main() -> int:
 
         train_loss = epoch_loss / max(n_batches, 1)
         train_acc = correct / max(seen, 1)
-        record = {"epoch": epoch, "train_loss": train_loss, "train_accuracy": train_acc}
+        record = {
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "train_accuracy": train_acc,
+            "lr": optimizer.param_groups[0]["lr"],
+        }
 
         if "val" in loaders:
             val_report = evaluate(model, loaders["val"], classes)
@@ -243,6 +347,23 @@ def main() -> int:
             best_f1 = selection_score
             best_epoch = epoch
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+            # Persist immediately. The first real run held the best state in
+            # memory only and wrote it after all 15 epochs, so a crash at
+            # epoch 14 would have discarded ~2 hours of compute. The file is
+            # rewritten only when the model actually improves, and carries
+            # everything eval_rf.py needs, so an interrupted run still leaves
+            # a usable (if early) checkpoint.
+            save_checkpoint(
+                Path(args.out),
+                checkpoint_payload(
+                    state_dict=best_state,
+                    best_epoch=best_epoch,
+                    history=history,
+                    test_report=None,
+                    train_seconds=time.perf_counter() - started,
+                    complete=False,
+                ),
+            )
 
         msg = f"epoch {epoch:3d}/{args.epochs}  loss {train_loss:.4f}  train_acc {train_acc:.4f}"
         if "val_macro_f1" in record:
@@ -251,6 +372,9 @@ def main() -> int:
 
         if mlflow is not None:
             mlflow.log_metrics({k: v for k, v in record.items() if k != "epoch"}, step=epoch)
+
+        if scheduler is not None:
+            scheduler.step()
 
     train_seconds = time.perf_counter() - started
     if best_state is not None:
@@ -272,23 +396,16 @@ def main() -> int:
             )
 
     out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
-            "state_dict": model.state_dict(),
-            "hyperparameters": model.hyperparameters(),
-            "classes": classes,
-            "task": args.task,
-            "stft": {**stft, "window_samples": manifest["window_samples"]},
-            "splits": splits,
-            "manifest": str(manifest_path.resolve()),
-            "source_raw_dir": manifest.get("source_raw_dir", "unknown"),
-            "best_epoch": best_epoch,
-            "history": history,
-            "test_report": test_report,
-            "train_seconds": train_seconds,
-        },
+    save_checkpoint(
         out_path,
+        checkpoint_payload(
+            state_dict=model.state_dict(),
+            best_epoch=best_epoch,
+            history=history,
+            test_report=test_report,
+            train_seconds=train_seconds,
+            complete=True,
+        ),
     )
     print(f"\nSaved checkpoint -> {out_path}")
 

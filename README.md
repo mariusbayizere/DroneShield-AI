@@ -21,7 +21,7 @@ discrimination is not (0.6062 accuracy, and Bebop recall is 0.116).
 
 | Module | Status |
 |---|---|
-| RF (Layer 1) | Trained + evaluated on real DroneRF; presence works, type does not |
+| RF (Layer 1) | Trained + evaluated on real DroneRF (2 runs); presence works (0.962 F1), type does not (0.6125 acc) |
 | Acoustic (Layer 2) | Not started |
 | Visual / YOLOv8 (Layer 3) | Not started |
 | Sensor fusion (Layer 4) | Not started (stub only, see below) |
@@ -71,7 +71,7 @@ two modules will say "SIMULATION DATA — not field validated."**
   `benchmark_rf_latency.py`, plus `make_synthetic_dronerf.py` for running the
   pipeline without the 40 GB download. Full instructions in
   [`docs/phase1_rf.md`](docs/phase1_rf.md).
-- **Tests**: 111 unit tests across the Phase 0 files plus `test_rf_labels.py`,
+- **Tests**: 120 unit tests across the Phase 0 files plus `test_rf_labels.py`,
   `test_rf_preprocess.py`, `test_rf_dataset.py`, `test_rf_model.py`,
   `test_rf_metrics.py`, `test_rf_detector.py`. All passing (see below).
 
@@ -108,7 +108,7 @@ after being asked about per the project's dependency policy.
 pytest tests/ -v
 ```
 
-Current result: **111 passed**, 0 failed (last verified 2026-08-27).
+Current result: **120 passed**, 0 failed (last verified 2026-08-27).
 
 ## Honest numbers
 
@@ -120,55 +120,63 @@ held-out split; full output in
 Test set: **45 segments / 1,440 windows**, split by segment (never by window),
 so no windows from a training recording appear in test.
 
+Current model (run 2: lr 3e-4 cosine, `sqrt` class weighting, epoch 14):
+
 | metric | value |
 |---|---|
-| accuracy | **0.6062** |
-| balanced accuracy | **0.6496** |
-| macro F1 | **0.6170** |
-| weighted F1 | 0.5338 |
+| accuracy | **0.6125** |
+| balanced accuracy | **0.6412** |
+| macro F1 | **0.6617** |
+| weighted F1 | 0.6128 |
 
 | class | precision | recall | F1 | support |
 |---|---|---|---|---|
-| no_drone | 0.927 | 0.992 | **0.958** | 256 |
-| bebop | 0.840 | **0.116** | 0.204 | 544 |
-| ar | 0.481 | 0.951 | 0.639 | 512 |
-| phantom | 0.873 | 0.539 | 0.667 | 128 |
+| no_drone | 0.980 | 0.945 | **0.962** | 256 |
+| bebop | 0.535 | 0.461 | 0.496 | 544 |
+| ar | 0.505 | 0.627 | 0.559 | 512 |
+| phantom | 0.773 | 0.531 | 0.630 | 128 |
 
 Confusion matrix (rows = true, cols = predicted):
 
 ```
               no_drone  bebop    ar  phantom
-no_drone           254      1     0        1
-bebop                8     63   469        4
-ar                  11      9   487        5
-phantom              1      2    56       69
+no_drone           242      4     8        2
+bebop                3    251   278       12
+ar                   1    184   321        6
+phantom              1     30    29       68
 ```
 
 **What this actually says.** Drone *presence* is nearly solved: `no_drone`
-reaches 0.992 recall and 0.958 F1, with only 2 of 256 background windows
-mistaken for a drone. Drone *type* largely failed: 469 of 544 Bebop windows
-are classified as AR, which is what drags `ar` precision to 0.481 while its
-recall sits at 0.951. The model has learned "is a drone present" and is
-mostly guessing "AR" for which one. Bebop's precision of 0.840 against recall
-of 0.116 says the signal is there but the decision boundary is not — when it
-does commit to Bebop it is usually right, it just almost never commits.
+reaches 0.962 F1, with 12 of 256 background windows mistaken for a drone and
+5 of 1,184 drone windows called background. Drone *type* has not been solved:
+Bebop and AR are mutually confused (278 Bebop windows called AR, 184 AR
+windows called Bebop), which holds both their F1 scores near 0.5.
 
-**Caveats that matter more than the headline number.** Validation swung
-violently across training (macro F1 by epoch: 0.26, 0.28, 0.04, 0.40, 0.53,
-0.17, 0.06, 0.18, 0.44, 0.42, 0.22, **0.62**, 0.35, 0.09, 0.28) while training
-loss fell monotonically. Two causes compound: the learning rate is too high
-for this setup, and the effective validation sample is **34 segments, not
-1,088 windows** — the 32 windows cut from one 0.25 s recording are
-near-duplicates and flip together, so a few segments changing class moves the
-metric by tens of points. Epoch 12 was selected on val macro F1, and with
-swings that large the selected epoch is partly luck. Treat 0.6062 as a
-**lower bound from an unconverged, high-variance run**, not this
-architecture's ceiling. Phantom's numbers rest on 4 test segments and should
-be read as indicative only.
+**A first run with lr 1e-3 and inverse-frequency class weighting did not
+converge** (val macro F1 collapsed to <0.10 three times while train loss fell
+monotonically). Re-running with a lower annealed LR and softer class
+weighting fixed the training dynamics completely — but accuracy moved only
++0.006, because the Bebop/AR errors were *redistributed*, not reduced: total
+cross-errors between the two went 478 -> 462, about 3%. Optimization was not
+the bottleneck. Both runs' eval JSON is checked in
+(`docs/rf_eval_drone_type_test_run{1,2}.json`) and the analysis is in
+[`docs/phase1_rf.md`](docs/phase1_rf.md).
 
-Re-running with a lower learning rate (or an LR schedule) and softer class
-weighting is the obvious next step; neither has been done, so neither is
-claimed.
+**Caveats that matter more than the headline number.** The effective
+validation sample is **34 segments, not 1,088 windows** — the 32 windows cut
+from one 0.25 s recording are near-duplicates that flip class together, so
+val metrics move in whole-segment jumps and model selection is noisy. Run 2
+converges (last four epochs: .63 .66 .67 .66) so the selected epoch is no
+longer luck, but the metric still carries segment-level variance. Phantom's
+numbers rest on 4 test segments and are indicative only.
+
+The remaining limit is the feature representation, not the optimizer: at
+`n_fft=256` each STFT bin spans ~312 kHz, and Bebop and AR share the same
+2.4 GHz band and hopping behaviour. Higher frequency resolution, longer
+windows, using more than 5% of each segment, and more model capacity (train
+accuracy plateaus at 0.57, so it underfits training too) are the untried
+levers — see [`docs/phase1_rf.md`](docs/phase1_rf.md). None have been run, so
+none are claimed.
 
 ### RF CPU latency — measured, on a busy box
 

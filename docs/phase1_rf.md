@@ -301,3 +301,80 @@ phantom              1      2    56       69
 | `prepare_dronerf.py` (227 segments) | ~37 min |
 | `train_rf.py` (15 epochs) | ~1h56m |
 | `eval_rf.py` (test split) | ~75 s |
+
+
+## Run 2: stability fixes (2026-08-27)
+
+Run 1 did not converge, so it was repeated with three stability changes:
+lr 3e-4 with cosine annealing to 1e-5 (was flat 1e-3), `sqrt` class
+weighting (was inverse-frequency), same 15 epochs, same seed, same split.
+
+```bash
+python scripts/train_rf.py --lr 3e-4 --lr-schedule cosine --lr-min 1e-5 \
+    --class-weighting sqrt --num-threads 2
+python scripts/eval_rf.py --split test
+```
+
+### The stability problem is fixed
+
+Val macro F1 by epoch:
+
+| run | epochs 1-15 |
+|---|---|
+| 1 | .26 .28 **.04** .40 .53 .17 **.06** .18 .44 .42 .22 .62 .35 **.09** .28 |
+| 2 | .29 .37 .33 .34 .35 .49 .31 .66 .43 .54 .61 .63 .66 **.67** .66 |
+
+Run 1 swung across a 0.58 range and collapsed to near-zero three times. Run 2
+spans 0.38, never collapses, and converges: the last four epochs are .63 .66
+.67 .66. Best epoch moved from 12 (a spike) to 14 (a plateau).
+
+### But it did not improve accuracy
+
+| metric | run 1 | run 2 | delta |
+|---|---|---|---|
+| accuracy | 0.6062 | 0.6125 | +0.006 |
+| balanced accuracy | 0.6496 | 0.6412 | -0.008 |
+| macro F1 | 0.6170 | 0.6617 | +0.045 |
+
+| class | run 1 F1 | run 2 F1 | delta |
+|---|---|---|---|
+| no_drone | 0.958 | 0.962 | +0.004 |
+| bebop | 0.204 | 0.496 | **+0.292** |
+| ar | 0.639 | 0.559 | -0.080 |
+| phantom | 0.667 | 0.630 | -0.037 |
+
+Macro F1 rose only because the Bebop/AR errors were *redistributed*, not
+reduced. The decisive number:
+
+| run | bebop -> ar | ar -> bebop | total cross-errors |
+|---|---|---|---|
+| 1 | 469 | 9 | **478** |
+| 2 | 278 | 184 | **462** |
+
+Run 1 dumped Bebop into AR one-way (which flattered AR's recall to 0.951
+while destroying its precision). Run 2 confuses them symmetrically. The total
+number of Bebop/AR mistakes fell by 16 of 478 — about 3%, i.e. essentially
+unchanged. **Optimization was never the bottleneck; the features are.**
+
+### Conclusion
+
+The instability was real and is fixed, and run 2 is the model to keep: same
+accuracy, far better-behaved training, and errors that are honestly
+distributed rather than hidden in one class. But the low `drone_type`
+accuracy is **not** a training-stability problem. Bebop and AR are not
+separable in a `(2, 129, 128)` log-power STFT at `n_fft=256` over a 0.41 ms
+window, and no amount of LR tuning changes that.
+
+Next levers, in order of expected value — none of these have been run:
+
+1. **Frequency resolution.** `n_fft=256` over 40 MHz gives ~312 kHz per bin.
+   Both drones sit in the same Wi-Fi-band hopping pattern; distinguishing
+   them likely needs finer bins (`n_fft` 1024-4096) and/or longer windows.
+2. **Use more of each segment.** Only 32 windows of 16,512 samples are cut
+   from each 10,000,000-sample half -- about 5% of the recording.
+3. **Model capacity.** 93.7k parameters was sized for CPU latency, before any
+   accuracy number existed. Train accuracy plateaus at 0.57, so the model is
+   underfitting the training set too, not just failing to generalize.
+4. **Report the binary task separately.** `no_drone` F1 is 0.962; presence
+   detection is a genuinely working result and should not be buried inside a
+   4-class accuracy figure.

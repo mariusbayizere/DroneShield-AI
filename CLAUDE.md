@@ -40,34 +40,51 @@ The real dataset is now on this machine, extracted, and CRC-verified
 (454/454 files against the archive checksums). The full chain has run:
 prepare -> train -> eval, producing the first real numbers.
 
-**Measured on real DroneRF, task `drone_type`** (45 test segments / 1,440
-windows, split by segment; `docs/rf_eval_drone_type_test.json`):
+**Two runs done. Run 2 is the model to keep** (`weights/rf_cnn.pt`; run 1
+kept at `weights/rf_cnn_run1_lr1e-3_inverse.pt`, run 2 also copied to
+`weights/rf_cnn_run2_lr3e-4cos_sqrt.pt`). Test = 45 segments / 1,440 windows,
+split by segment. Eval JSON for both: `docs/rf_eval_drone_type_test_run{1,2}.json`.
 
-| metric | value |
-|---|---|
-| accuracy | 0.6062 |
-| balanced accuracy | 0.6496 |
-| macro F1 | 0.6170 |
+| metric | run 1 (lr 1e-3, inverse) | run 2 (lr 3e-4 cosine, sqrt) |
+|---|---|---|
+| accuracy | 0.6062 | **0.6125** |
+| balanced accuracy | 0.6496 | 0.6412 |
+| macro F1 | 0.6170 | **0.6617** |
 
-Per class: `no_drone` P .927 / R .992 / F1 **.958**; `bebop` P .840 / R
-**.116** / F1 .204; `ar` P .481 / R .951 / F1 .639; `phantom` P .873 / R .539
-/ F1 .667.
+Run 2 per class: `no_drone` F1 **.962**; `bebop` F1 .496; `ar` F1 .559;
+`phantom` F1 .630.
 
-**Read this correctly:** drone *presence* is nearly solved (2 of 256
-background windows misfire). Drone *type* largely failed — 469 of 544 Bebop
-windows are predicted AR. The model learned "drone or not" and mostly guesses
-"AR" for which one.
+**The key finding — read this before tuning anything else.** Run 1 did not
+converge (val macro F1 collapsed below .10 three times while train loss fell
+monotonically). Run 2's stability changes fixed that completely: last four
+epochs .63 .66 .67 .66, no collapses. **But accuracy moved +0.006.** Macro F1
+rose only because Bebop/AR errors were REDISTRIBUTED, not reduced:
 
-**The run was unstable and the number is a lower bound.** Val macro F1 by
-epoch: .26 .28 .04 .40 .53 .17 .06 .18 .44 .42 .22 **.62** .35 .09 .28, while
-train loss fell monotonically 1.2597 -> 0.6403. Two compounding causes: LR
-1e-3 is too high here, and **effective val size is 34 segments, not 1,088
-windows** (windows from one recording are near-duplicates and flip together).
-Epoch 12 was selected on val macro F1; with swings this large the choice is
-partly luck. Do not treat 0.6062 as the architecture's ceiling. Next step is
-a lower LR / LR schedule and softer class weighting — NOT done, NOT claimed.
+| run | bebop->ar | ar->bebop | total cross-errors |
+|---|---|---|---|
+| 1 | 469 | 9 | 478 |
+| 2 | 278 | 184 | 462 |
 
-Training took 6,950 s (~1h56m) for 15 epochs on the 4-core dev box.
+3% fewer Bebop/AR mistakes. **Optimization was never the bottleneck; the
+features are.** Bebop and AR are not separable in a (2,129,128) log-power
+STFT at n_fft=256 (~312 kHz/bin) over a 0.41 ms window. Do not spend more
+time on LR/weighting.
+
+Untried levers, in order: (1) frequency resolution — n_fft 1024-4096 and/or
+longer windows; (2) use more than 5% of each 10M-sample segment; (3) model
+capacity — train acc plateaus at 0.57, so it underfits training too; (4)
+report the binary task separately, since presence detection genuinely works
+at 0.962 F1 and is currently buried in a 4-class number.
+
+Training: run 1 6,950 s, run 2 2,540 s for 15 epochs. The gap is machine
+conditions (run 1 competed with concurrent verification work and read shards
+from cold cache), not a property of the hyperparameters.
+
+`train_rf.py` now persists the best checkpoint every time val macro F1
+improves, atomically (temp file + rename), tagged `training_complete: False`
+mid-run so an interrupted run's checkpoint is self-identifying. It also
+supports `--class-weighting none|inverse|sqrt`, `--lr-schedule none|cosine`,
+and `--lr-min`.
 
 What exists (`src/rf/`):
 - `labels.py` — decodes DroneRF's 5-bit BUI structurally (bit 0 = drone
@@ -91,7 +108,7 @@ What exists (`src/rf/`):
 Scripts: `prepare_dronerf.py`, `train_rf.py`, `eval_rf.py`,
 `benchmark_rf_latency.py`, `make_synthetic_dronerf.py`.
 Docs: `docs/phase1_rf.md` (download instructions, design rationale, status).
-Tests: 111 passing (Phase 0's 13 + 98 RF tests across 6 new files).
+Tests: 120 passing (Phase 0's 13 + 107 RF tests across 7 files, incl. test_train_rf.py).
 
 Verified end to end on synthetic data: generate -> prepare -> train (4 epochs,
 MLflow logged) -> eval (reproduced the training run's test numbers exactly
