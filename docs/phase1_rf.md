@@ -154,7 +154,7 @@ the pairing.
 consistent with the other three values — a test enforces this.
 
 **Splits are grouped by segment, never by window.** Windows cut from one
-0.025 s recording are near-duplicates. A random per-window split would put
+0.25 s recording are near-duplicates. A random per-window split would put
 near-copies of test windows in training and inflate every reported number.
 `split_segments` splits each class's *segments* independently, and guarantees
 at least one training segment per class so a rare class cannot vanish.
@@ -231,3 +231,73 @@ target before treating any of this as the module's latency.**
    in disk (~1 GB at 32) and preparation time.
 4. **`flight_mode` on the real data will have at most one Phantom mode**, so
    that task's Phantom classes will be sparse or absent. Expected, not a bug.
+
+
+## Results on real DroneRF (2026-08-27)
+
+First run against the real dataset. Reproduce with:
+
+```bash
+python scripts/eval_rf.py --split test     # reads the split from the checkpoint
+```
+
+Task `drone_type`, 45 test segments / 1,440 windows, split by segment.
+Full JSON: `docs/rf_eval_drone_type_test.json`.
+
+| metric | value |
+|---|---|
+| accuracy | 0.6062 |
+| balanced accuracy | 0.6496 |
+| macro F1 | 0.6170 |
+| weighted F1 | 0.5338 |
+
+| class | precision | recall | F1 | support |
+|---|---|---|---|---|
+| no_drone | 0.927 | 0.992 | 0.958 | 256 |
+| bebop | 0.840 | 0.116 | 0.204 | 544 |
+| ar | 0.481 | 0.951 | 0.639 | 512 |
+| phantom | 0.873 | 0.539 | 0.667 | 128 |
+
+```
+rows = true, cols = predicted
+              no_drone  bebop    ar  phantom
+no_drone           254      1     0        1
+bebop                8     63   469        4
+ar                  11      9   487        5
+phantom              1      2    56       69
+```
+
+### Known issues, in priority order
+
+1. **Bebop/AR confusion dominates the error.** 469 of 544 Bebop windows are
+   predicted AR. A pre-training separability probe on time-averaged spectra
+   already showed Bebop and AR sitting closest together (0.029-0.041 apart)
+   while every drone class sat 0.063-0.081 from background — the class
+   geometry predicted exactly this failure. Higher frequency resolution
+   (larger `n_fft`) or longer windows are the first things to try.
+2. **Training did not converge.** Val macro F1 by epoch: .26 .28 .04 .40 .53
+   .17 .06 .18 .44 .42 .22 .62 .35 .09 .28, against a monotonically falling
+   train loss (1.2597 -> 0.6403). LR 1e-3 is too high for 93.7k params on
+   4,736 windows with inverse-frequency class weights. Try 1e-4, or a cosine
+   schedule, and square-root class weighting.
+3. **Validation is 34 segments, not 1,088 windows.** Windows from one 0.25 s
+   recording are near-duplicates and flip class together, so val metrics move
+   in whole-segment jumps. This is inherent to honest grouped splitting, but
+   it means model selection on val macro F1 is noisy and the selected epoch is
+   partly luck. Consider k-fold over segments for a number with error bars.
+4. **Phantom rests on 4 test segments.** Its 0.667 F1 is indicative only.
+   Phantom also has a single flight mode in DroneRF, so `flight_mode` cannot
+   distinguish Phantom states at all.
+5. **`train_rf.py` only writes the checkpoint after the final epoch.** A crash
+   at epoch 14 of 15 loses ~2 hours. Persist the best state each time it
+   improves before the longer Phase 2/3 runs.
+
+### Cost on the dev box (4 cores, 7.6 GB, not the i7 target)
+
+| stage | wall clock |
+|---|---|
+| unrar extraction (216 of 454 files) | ~9 min |
+| CRC verification (454 files, 45 GB) | ~4 min |
+| `prepare_dronerf.py` (227 segments) | ~37 min |
+| `train_rf.py` (15 epochs) | ~1h56m |
+| `eval_rf.py` (test split) | ~75 s |

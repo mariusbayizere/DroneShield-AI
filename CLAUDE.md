@@ -34,11 +34,40 @@ section at the end of every session (rule 10 in the original task spec).
 
 ## Current phase
 
-**Phase 1 — RF Classification Module: CODE COMPLETE, awaiting real data.**
+**Phase 1 — RF Classification Module: TRAINED AND EVALUATED ON REAL DroneRF.**
 
-The whole RF pipeline is written, tested, and verified end to end — but only
-on synthetic fixtures. **The real DroneRF download is not on this machine, so
-no accuracy number has been measured or claimed.** Latency has been measured.
+The real dataset is now on this machine, extracted, and CRC-verified
+(454/454 files against the archive checksums). The full chain has run:
+prepare -> train -> eval, producing the first real numbers.
+
+**Measured on real DroneRF, task `drone_type`** (45 test segments / 1,440
+windows, split by segment; `docs/rf_eval_drone_type_test.json`):
+
+| metric | value |
+|---|---|
+| accuracy | 0.6062 |
+| balanced accuracy | 0.6496 |
+| macro F1 | 0.6170 |
+
+Per class: `no_drone` P .927 / R .992 / F1 **.958**; `bebop` P .840 / R
+**.116** / F1 .204; `ar` P .481 / R .951 / F1 .639; `phantom` P .873 / R .539
+/ F1 .667.
+
+**Read this correctly:** drone *presence* is nearly solved (2 of 256
+background windows misfire). Drone *type* largely failed — 469 of 544 Bebop
+windows are predicted AR. The model learned "drone or not" and mostly guesses
+"AR" for which one.
+
+**The run was unstable and the number is a lower bound.** Val macro F1 by
+epoch: .26 .28 .04 .40 .53 .17 .06 .18 .44 .42 .22 **.62** .35 .09 .28, while
+train loss fell monotonically 1.2597 -> 0.6403. Two compounding causes: LR
+1e-3 is too high here, and **effective val size is 34 segments, not 1,088
+windows** (windows from one recording are near-duplicates and flip together).
+Epoch 12 was selected on val macro F1; with swings this large the choice is
+partly luck. Do not treat 0.6062 as the architecture's ceiling. Next step is
+a lower LR / LR schedule and softer class weighting — NOT done, NOT claimed.
+
+Training took 6,950 s (~1h56m) for 15 epochs on the 4-core dev box.
 
 What exists (`src/rf/`):
 - `labels.py` — decodes DroneRF's 5-bit BUI structurally (bit 0 = drone
@@ -50,7 +79,7 @@ What exists (`src/rf/`):
   and inference time (no train/serve skew).
 - `dataset.py` — L/H pair discovery, windowing, memory-mapped shards,
   `RFWindowDataset`, and `split_segments`, which splits **by segment, never by
-  window** (windows from one 0.025 s recording are near-duplicates; a
+  window** (windows from one 0.25 s recording are near-duplicates; a
   per-window split would leak and inflate every number).
 - `model.py` — `RFSpectrogramCNN`, 93,700 params, sized for the CPU target.
 - `detector.py` — `RFDetector` -> `ModalityOutput`, latency covers
@@ -62,7 +91,7 @@ What exists (`src/rf/`):
 Scripts: `prepare_dronerf.py`, `train_rf.py`, `eval_rf.py`,
 `benchmark_rf_latency.py`, `make_synthetic_dronerf.py`.
 Docs: `docs/phase1_rf.md` (download instructions, design rationale, status).
-Tests: 106 passing (Phase 0's 13 + 93 RF tests across 6 new files).
+Tests: 111 passing (Phase 0's 13 + 98 RF tests across 6 new files).
 
 Verified end to end on synthetic data: generate -> prepare -> train (4 epochs,
 MLflow logged) -> eval (reproduced the training run's test numbers exactly
@@ -76,10 +105,10 @@ free RAM into `docs/rf_latency.json`. Re-measure on an idle target. Forward
 pass is ~90% of cost -> real optimization headroom, deliberately not taken yet
 (it is an accuracy/latency trade-off to decide against real data).
 
-**To get real numbers:** download DroneRF (>40 GB, CC BY 4.0,
-doi:10.17632/f4c2b4n755.1) into `data/raw/dronerf/`, then run
-`prepare_dronerf.py` -> `train_rf.py` -> `eval_rf.py`. Full instructions in
-`docs/phase1_rf.md`.
+**Data state on this machine:** `data/raw/dronerf/` holds 454 CSVs (45 GB),
+all CRC-verified; `data/processed/dronerf/` holds 227 shards / 7,264 windows;
+`weights/rf_cnn.pt` is the epoch-12 checkpoint. Re-running `train_rf.py` does
+not need prepare again.
 
 **Phase 0 — Project skeleton: COMPLETE.**
 

@@ -3,7 +3,7 @@
 
 Run `scripts/prepare_dronerf.py` first. Splits are grouped by *segment*, not
 by window (see `src/rf/dataset.py:split_segments`) — windows cut from the same
-0.025 s recording are near-duplicates, and splitting them randomly would leak
+0.25 s recording are near-duplicates, and splitting them randomly would leak
 training data into validation/test and inflate every reported number.
 
 Model selection uses validation **macro F1**, not accuracy: DroneRF is

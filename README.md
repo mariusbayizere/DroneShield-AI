@@ -11,16 +11,17 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phase 1 (RF classification) — code complete, awaiting real data
+## Status: Phase 1 (RF classification) — trained and evaluated on real DroneRF
 
-The RF module is fully implemented and verified end to end, but **only on
-synthetic fixtures**: the real DroneRF download (>40 GB) is not on this
-machine yet, so **no accuracy number has been measured and none is claimed**.
-CPU latency *has* been measured — see [Honest numbers](#honest-numbers).
+The RF module is implemented and has now been trained and evaluated on the
+**real DroneRF dataset** (227 segments, 45 GB, every file CRC-verified against
+the source archives). Real numbers are reported below, including the bad ones:
+drone *presence* detection is near-solved (0.958 F1), drone *type*
+discrimination is not (0.6062 accuracy, and Bebop recall is 0.116).
 
 | Module | Status |
 |---|---|
-| RF (Layer 1) | Code complete; awaiting DroneRF download for real numbers |
+| RF (Layer 1) | Trained + evaluated on real DroneRF; presence works, type does not |
 | Acoustic (Layer 2) | Not started |
 | Visual / YOLOv8 (Layer 3) | Not started |
 | Sensor fusion (Layer 4) | Not started (stub only, see below) |
@@ -70,7 +71,7 @@ two modules will say "SIMULATION DATA — not field validated."**
   `benchmark_rf_latency.py`, plus `make_synthetic_dronerf.py` for running the
   pipeline without the 40 GB download. Full instructions in
   [`docs/phase1_rf.md`](docs/phase1_rf.md).
-- **Tests**: 106 unit tests across the Phase 0 files plus `test_rf_labels.py`,
+- **Tests**: 111 unit tests across the Phase 0 files plus `test_rf_labels.py`,
   `test_rf_preprocess.py`, `test_rf_dataset.py`, `test_rf_model.py`,
   `test_rf_metrics.py`, `test_rf_detector.py`. All passing (see below).
 
@@ -107,18 +108,67 @@ after being asked about per the project's dependency policy.
 pytest tests/ -v
 ```
 
-Current result: **106 passed**, 0 failed (last verified 2026-08-27).
+Current result: **111 passed**, 0 failed (last verified 2026-08-27).
 
 ## Honest numbers
 
-### RF accuracy — not measured yet
+### RF accuracy — measured on real DroneRF (task: `drone_type`)
 
-No accuracy, precision, recall, or F1 figure exists for the RF module. The
-real DroneRF dataset is not on this machine, and the only numbers the pipeline
-has produced came from fabricated smoke-test data, which means nothing. The
-eval script (`scripts/eval_rf.py`) is checked in and ready; the moment
-`data/raw/dronerf/` is populated it produces the first real numbers, and they
-get reported here exactly as measured.
+Produced by `scripts/eval_rf.py` from `weights/rf_cnn.pt` on its stored
+held-out split; full output in
+[`docs/rf_eval_drone_type_test.json`](docs/rf_eval_drone_type_test.json).
+Test set: **45 segments / 1,440 windows**, split by segment (never by window),
+so no windows from a training recording appear in test.
+
+| metric | value |
+|---|---|
+| accuracy | **0.6062** |
+| balanced accuracy | **0.6496** |
+| macro F1 | **0.6170** |
+| weighted F1 | 0.5338 |
+
+| class | precision | recall | F1 | support |
+|---|---|---|---|---|
+| no_drone | 0.927 | 0.992 | **0.958** | 256 |
+| bebop | 0.840 | **0.116** | 0.204 | 544 |
+| ar | 0.481 | 0.951 | 0.639 | 512 |
+| phantom | 0.873 | 0.539 | 0.667 | 128 |
+
+Confusion matrix (rows = true, cols = predicted):
+
+```
+              no_drone  bebop    ar  phantom
+no_drone           254      1     0        1
+bebop                8     63   469        4
+ar                  11      9   487        5
+phantom              1      2    56       69
+```
+
+**What this actually says.** Drone *presence* is nearly solved: `no_drone`
+reaches 0.992 recall and 0.958 F1, with only 2 of 256 background windows
+mistaken for a drone. Drone *type* largely failed: 469 of 544 Bebop windows
+are classified as AR, which is what drags `ar` precision to 0.481 while its
+recall sits at 0.951. The model has learned "is a drone present" and is
+mostly guessing "AR" for which one. Bebop's precision of 0.840 against recall
+of 0.116 says the signal is there but the decision boundary is not — when it
+does commit to Bebop it is usually right, it just almost never commits.
+
+**Caveats that matter more than the headline number.** Validation swung
+violently across training (macro F1 by epoch: 0.26, 0.28, 0.04, 0.40, 0.53,
+0.17, 0.06, 0.18, 0.44, 0.42, 0.22, **0.62**, 0.35, 0.09, 0.28) while training
+loss fell monotonically. Two causes compound: the learning rate is too high
+for this setup, and the effective validation sample is **34 segments, not
+1,088 windows** — the 32 windows cut from one 0.25 s recording are
+near-duplicates and flip together, so a few segments changing class moves the
+metric by tens of points. Epoch 12 was selected on val macro F1, and with
+swings that large the selected epoch is partly luck. Treat 0.6062 as a
+**lower bound from an unconverged, high-variance run**, not this
+architecture's ceiling. Phantom's numbers rest on 4 test segments and should
+be read as indicative only.
+
+Re-running with a lower learning rate (or an LR schedule) and softer class
+weighting is the obvious next step; neither has been done, so neither is
+claimed.
 
 ### RF CPU latency — measured, on a busy box
 
