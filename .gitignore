@@ -23,6 +23,12 @@ data/sim/*
 weights/*
 !weights/.gitkeep
 
+# Pretrained checkpoints anywhere in the tree. Ultralytics auto-downloads
+# yolov8n.pt into the CWD on first use, which lands at the repo root and is
+# outside the weights/ rule above.
+*.pt
+*.pth
+
 # OS / editor
 .DS_Store
 .idea/
@@ -30,3 +36,6 @@ weights/*
 
 # Backboard session metadata (not project source)
 .backboard/
+
+# Ultralytics training run directories (weights + plots, regenerable)
+runs/

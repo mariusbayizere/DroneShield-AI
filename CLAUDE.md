@@ -277,8 +277,86 @@ not disturbed.
 2,000/class), `data/processed/dads/` (3,987 windows; 13 no-drone clips
 dropped as too short, 0 drone clips dropped), `weights/acoustic_cnn.pt`.
 
-**Next up:** Phase 3 — Visual / YOLOv8 (Layer 3), on hold until the user says
-continue.
+**Phase 3 — Visual Module (Layer 3): IN PROGRESS.** Real data (DUT Anti-UAV,
+MIT). Full analysis in `docs/phase3_visual.md`.
+
+**No accuracy number exists yet** -- infrastructure is complete and tested;
+the 10-epoch training run is the thing that produces reportable numbers.
+
+> ### REPORTING RULE -- never quote image-level accuracy for the visual layer
+>
+> DUT has **zero drone-free images** in val (0/2,600) and test (0/2,200); only
+> 3 exist in the whole train split. So image-level **recall** is measurable
+> and the image-level **false-alarm rate is NOT** -- "always answer drone"
+> scores 100%. `eval_visual.py` prints `always_say_drone_recall: 1.0` beside
+> the model's recall and returns `null` for false-alarm rate rather than a
+> flattering zero. Box-level precision measures spurious boxes only *within
+> images that contain a drone*; it is not a background false-positive rate.
+>
+> This is a *missing class*, not Phase 2's provenance confound -- but it lands
+> in the same place: the headline number is not the capability.
+
+**Dataset choice:** DUT Anti-UAV, not VisDrone2021-DET. VisDrone is imagery
+shot *from* a drone with boxes on pedestrians/cars -- a model trained on it
+cannot contribute to the drone-presence decision RF and acoustic feed. Both
+are named in the original spec; only DUT is on-task.
+
+**Data on disk:** `data/raw/dut_antiuav/` holds 3 zips (1.35 GB) plus an
+`unpacked/` tree; `data/processed/dut_antiuav/` holds the YOLO layout (10,000
+images, 10,108 boxes; train 5,200/5,243, val 2,600/2,620, test 2,200/2,245).
+Verified after an unclean restart at three levels, all clean: `unzip -t` CRC
+on all 3 archives; every unpacked file vs. the zip's recorded size; and every
+one of the 10,000 *processed* JPEGs CRC32-compared against its archive entry
+plus a JPEG SOI/EOI check. 0 problems at every level.
+
+**Resume bug found and fixed (2026-08-28):** `prepare_dut.py` copied an image
+only `if not destination.exists()`. A crash during `shutil.copy2` leaves a
+short file, `exists()` is then true forever, and the rerun **skips the file it
+needs to repair** -- a truncated image sits in the training set silently. Now
+`src/visual/convert.py:copy_verified` compares destination **size** and copies
+via temp-file + atomic rename; `write_label` is atomic too. Re-running the
+full conversion after the fix: 10,000 reused, **0 repaired**. Tested,
+including a simulated mid-copy interruption.
+
+**Two constraints established by measurement:**
+1. **Small objects.** 81% of train boxes are under 32 px at imgsz 640; median
+   box 13.9 px. imgsz 320 would put the median drone at 6.9 px, below
+   YOLOv8's stride-8 cell. **640 is a floor, not a default**;
+   `train_visual.py` warns on any lowering (test-enforced).
+2. **CPU cost.** Pilot (`--fraction 0.05 --epochs 1`): 12.4 s/it at batch 8 →
+   **~2.24 h/epoch** train over 5,200 images, plus 13.9 min full-val →
+   **~2.5 h/epoch**. 40 epochs would be ~4 days. Machine is an **i5-6200U
+   (2 physical cores / 4 threads)** -- weaker than the "4 cores" in the notes
+   above and not the i7 target.
+
+**Run in flight:** 10 epochs, full split, **full 2,600-image validation every
+epoch**, imgsz 640, batch 8, `--close-mosaic 3`. ~25 h.
+`runs/visual/run1_10ep_640.log`. Note ultralytics' `close_mosaic` defaults to
+10, which at a 10-epoch budget would disable mosaic for the ENTIRE run; 3
+keeps it active for epochs 1-7.
+
+`train_visual.py` also has `--val-subset N` (deterministic, hardlinked) to cut
+val cost; **off** for this run so the val curve and the final eval share a
+basis.
+
+**Reporting discipline:** `eval_visual.py` scores a **constant-box trivial
+baseline** (one median-sized box at the median location, dataset statistics
+only) with the **same** AP code as the model -- comparing against ultralytics'
+mAP would compare two metric implementations. Ultralytics' mAP is reported
+separately as a cross-check. `src/visual/metrics.py` is hand-rolled numpy
+(sklearn still not approved).
+
+**Gitignore (2026-08-28):** added `*.pt`/`*.pth` -- ultralytics auto-downloads
+`yolov8n.pt` into the CWD, which lands at the repo root outside the
+`weights/*` rule -- and `runs/`. No `.pt` was ever tracked; history is clean.
+Also note ultralytics resolves a *relative* `project=` against its own
+settings `runs_dir` (`~/.pyenv/runs/detect`), not the CWD; `train_visual.py`
+passes an absolute path so run output stays in the repo.
+
+Tests: 260 passing (Phase 0's 13 + RF + acoustic + 57 visual across 4 files).
+
+**Next up:** finish the training run, then `eval_visual.py` on the full test
+split and `benchmark_visual_latency.py` on an idle machine.
 
 **Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
 detection (F1 0.992); 4-class type classification (0.652) is reported

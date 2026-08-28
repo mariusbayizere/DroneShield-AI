@@ -11,7 +11,7 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phases 1–2 COMPLETE (RF + Acoustic)
+## Status: Phases 1–2 COMPLETE (RF + Acoustic) · Phase 3 IN PROGRESS (Visual)
 
 > ### ⚠️ Read before quoting the acoustic 0.981
 >
@@ -85,6 +85,46 @@ per clip, enforced by tests. Measured CPU latency 3.87 ms end to end.
 explicitly stated otherwise. Every README/docstring/model card for those
 two modules will say "SIMULATION DATA — not field validated."**
 
+### Phase 3 — Visual detection (IN PROGRESS, no accuracy claimed yet)
+
+YOLOv8n fine-tuned on **DUT Anti-UAV** (10,000 real ground-level drone
+images, MIT licence). The data pipeline, conversion, metrics, detector,
+training, eval and benchmark scripts are complete and tested; **the training
+run that produces reportable numbers has not finished, so this README states
+no visual accuracy figure.** Full detail in
+[`docs/phase3_visual.md`](docs/phase3_visual.md).
+
+> ### ⚠️ DUT has NO drone-free images in val or test
+>
+> Every one of the 2,600 val and 2,200 test images contains at least one
+> drone. So image-level **recall** is measurable and the image-level
+> **false-alarm rate is not** — "always answer drone" scores 100% on this
+> split. **Image-level presence accuracy must never be quoted for this
+> layer.** `eval_visual.py` prints `always_say_drone_recall: 1.0` beside the
+> model's recall and returns `null` for the false-alarm rate rather than a
+> flattering zero. Box-level precision measures spurious boxes, but only
+> *within images that contain a drone*; it is not a background false-positive
+> rate. Characterising this layer's false alarms needs drone-free imagery
+> that this dataset does not contain.
+
+Two further facts that shape what this layer can do:
+
+- **It is a small-object problem.** 81% of training boxes are under 32 px at
+  imgsz 640; the median drone is 13.9 px. Halving the input to 320 — the
+  obvious way to make CPU training affordable — would put the median drone at
+  6.9 px, below YOLOv8's finest (stride-8) feature cell. 640 is a floor, not
+  a default, and `train_visual.py` warns whenever it is lowered.
+- **CPU cost is the binding constraint.** Measured on the dev box (i5-6200U,
+  2 cores): **~2.5 h per epoch** over the 5,200-image train split at imgsz
+  640. The run under way is 10 epochs (~25 h) with full 2,600-image
+  validation each epoch. It will be reported as under-trained, not as this
+  architecture's ceiling.
+
+Reporting discipline follows Phase 2: `eval_visual.py` scores a **constant-box
+trivial baseline** (one median-sized box at the median location on every
+image) using the *same* AP implementation as the model, so the headline
+number arrives with something to be read against.
+
 ## What's actually implemented right now
 
 - **Repo structure**: `data/{raw,processed,sim}`, `src/{common,rf,acoustic,
@@ -123,9 +163,29 @@ two modules will say "SIMULATION DATA — not field validated."**
   `benchmark_rf_latency.py`, plus `make_synthetic_dronerf.py` for running the
   pipeline without the 40 GB download. Full instructions in
   [`docs/phase1_rf.md`](docs/phase1_rf.md).
-- **Tests**: 203 unit tests across the Phase 0/1/2 files plus `test_rf_labels.py`,
-  `test_rf_preprocess.py`, `test_rf_dataset.py`, `test_rf_model.py`,
-  `test_rf_metrics.py`, `test_rf_detector.py`. All passing (see below).
+- **Visual module (`src/visual/`, Phase 3)** — real public dataset (DUT
+  Anti-UAV), not simulation:
+  - `convert.py` — Pascal VOC → YOLO conversion. Boxes are clamped to the
+    image (a >1.0 normalized coordinate is accepted silently downstream) and
+    the XML's own width/height is trusted over the decoded JPEG's. All file
+    writes are atomic, and `copy_verified` compares destination **size**
+    rather than mere existence, so a file truncated by an interrupted run is
+    repaired on rerun instead of being skipped forever.
+  - `metrics.py` — numpy-only IoU, greedy one-to-one matching and COCO
+    101-point interpolated AP/mAP. Hand-rolled so the model and the trivial
+    baseline are scored by identical code.
+  - `detector.py` — `VisualDetector` emitting `ModalityOutput`. Collapses a
+    detection *set* to the same `drone`/`no_drone` vocabulary RF and acoustic
+    emit, while preserving boxes in `metadata["detections"]`.
+- **Visual scripts**: `fetch_dut_antiuav.py`, `prepare_dut.py`,
+  `train_visual.py`, `eval_visual.py`, `benchmark_visual_latency.py`. Full
+  instructions in [`docs/phase3_visual.md`](docs/phase3_visual.md).
+- **Tests**: 260 unit tests across the Phase 0/1/2/3 files, including
+  `test_rf_labels.py`, `test_rf_preprocess.py`, `test_rf_dataset.py`,
+  `test_rf_model.py`, `test_rf_metrics.py`, `test_rf_detector.py`,
+  `test_visual_convert.py`, `test_visual_metrics.py`,
+  `test_visual_detector.py`, `test_visual_train_guards.py`. All passing
+  (see below).
 
 ## Setup (verified on a fresh clone)
 
