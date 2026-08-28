@@ -207,8 +207,60 @@ Phase 0 is scaffolding only.
 - Dev box is 4 cores / 7.6 GB RAM and frequently loaded; it is *not* the
   i7/16 GB target. Any latency measured here needs a caveat.
 
-**Next up:** Phase 2 — Acoustic Module (Layer 2). Phase 1 is closed: real
-data, real numbers, figures generated from logged artifacts, ceiling
-documented. Deliverable capability is binary presence detection (F1 0.992);
-4-class type classification (0.652) is reported honestly as not working, with
-the untried levers listed rather than half-explored.
+**Phase 2 — Acoustic Module (Layer 2): COMPLETE.** Real data (DADS subset,
+MIT). Full analysis in `docs/phase2_acoustic.md`.
+
+**Result: 0.9812 test accuracy / macro F1 — BUT a 4-feature logistic
+regression gets 0.9325 on the same split, and one feature with one threshold
+gets 0.860.** Never quote the 0.98 without the baseline.
+
+**The confound (most important thing to know):** DADS draws no-drone audio
+from environmental corpora (ESC-50, Speech Commands) and drone audio from
+drone recordings, so the classes differ in mic/gain/codec/noise floor as well
+as drone presence. A model scores highly by recognising RECORDING PROVENANCE.
+This is NOT train/test leakage -- no split fixes it; it is how the corpus was
+assembled. The CNN's real contribution over a trivial baseline is ~4.9
+points. **Do NOT present this as equivalent to Phase 1's RF F1 0.992**, which
+used the same receivers for background and drone and is not confounded.
+
+**A second confound WAS removable:** no-drone clips average 7.25 s, drone
+clips 0.60 s, so duration alone nearly separates the classes. The pipeline
+takes EXACTLY ONE 0.496 s window per clip (short enough that neither class
+needs padding -- padding would put a zero-tail artifact back in). Both rules
+are test-enforced. `windows_per_clip` MUST stay 1.
+
+Splits are by ROW GROUP (100-clip blocks), never by clip: DADS rows carry no
+source-recording id, so this is a heuristic proxy and is recorded as one.
+Only 40 groups, so test is 8 groups -- one group is 12.5% of the test set.
+
+**Measured CPU latency** (200 reps, end-to-end incl. preprocessing):
+3.87 ms mean at 2 threads (4.96 at 1, 5.49 at 4 = contention). ~128x real
+time, ~14x faster than RF, because input is (1,64,28) vs RF's (2,513,64).
+Upper bound: measured at load 3.64 on the 4-core dev box.
+
+What exists (`src/acoustic/`): `hf_range.py` (seekable HTTP-Range file,
+urllib only -- a 1.27 GB shard's metadata costs 1 request / 0.07 MB),
+`preprocess.py` (numpy mel filterbank + torch.stft; REFUSES a degenerate
+filterbank -- the shipped n_mels=128 @ 25 ms left 4 filters all-zero),
+`dataset.py`, `model.py` (AcousticCNN, 93,154 params), `detector.py`
+(-> ModalityOutput, tagged untrained_random_init when applicable).
+Scripts: `fetch_dads.py`, `prepare_acoustic.py`, `train_acoustic.py`,
+`eval_acoustic.py`, `benchmark_acoustic_latency.py`.
+
+Shared code moved to `src/common/`: `metrics.py` (was `src/rf/metrics.py`;
+a re-export shim keeps Phase 1 imports and checkpoints working) and
+`training.py` (atomic save_checkpoint + class weighting). `scripts/train_rf.py`
+deliberately keeps its own inline copies so Phase 1's published numbers are
+not disturbed.
+
+**Data on disk:** `data/raw/dads/` 473 MB (40 row groups, 4,000 clips,
+2,000/class), `data/processed/dads/` (3,987 windows; 13 no-drone clips
+dropped as too short, 0 drone clips dropped), `weights/acoustic_cnn.pt`.
+
+**Next up:** Phase 3 — Visual / YOLOv8 (Layer 3), on hold until the user says
+continue.
+
+**Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
+detection (F1 0.992); 4-class type classification (0.652) is reported
+honestly as not working, with untried levers listed rather than
+half-explored.

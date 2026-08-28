@@ -1,0 +1,59 @@
+{
+  "weights": "weights/acoustic_cnn.pt",
+  "note": "end-to-end: log-mel preprocessing + CNN forward, not forward alone",
+  "model_parameters": 93154,
+  "window_samples": 7936,
+  "window_seconds": 0.496,
+  "n_mels": 64,
+  "n_fft": 1024,
+  "hop_length": 256,
+  "machine_before": {
+    "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "loadavg": {
+      "1min": 3.64,
+      "5min": 4.68,
+      "15min": 3.24
+    },
+    "mem_total_gb": 7.64,
+    "mem_available_gb": 2.91
+  },
+  "machine_after": {
+    "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "loadavg": {
+      "1min": 3.64,
+      "5min": 4.68,
+      "15min": 3.24
+    },
+    "mem_total_gb": 7.64,
+    "mem_available_gb": 2.84
+  },
+  "by_threads": {
+    "1": {
+      "reps": 200,
+      "mean_ms": 4.965,
+      "median_ms": 4.528,
+      "p95_ms": 8.488,
+      "min_ms": 2.764,
+      "max_ms": 22.875
+    },
+    "2": {
+      "reps": 200,
+      "mean_ms": 3.865,
+      "median_ms": 3.654,
+      "p95_ms": 7.46,
+      "min_ms": 2.029,
+      "max_ms": 10.779
+    },
+    "4": {
+      "reps": 200,
+      "mean_ms": 5.486,
+      "median_ms": 2.647,
+      "p95_ms": 16.023,
+      "min_ms": 1.994,
+      "max_ms": 107.17
+    }
+  },
+  "caveat": "Measured on the 4-core dev box, not the i7/16 GB target. Treat as an upper bound and re-measure on an idle target."
+}

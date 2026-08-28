@@ -35,7 +35,7 @@ tuned to match the source paper's projections.
 | Module | Status |
 |---|---|
 | RF (Layer 1) | **COMPLETE** — real DroneRF, 3 runs. Presence detection F1 0.992; type classification 0.652 (ceiling documented) |
-| Acoustic (Layer 2) | Not started |
+| Acoustic (Layer 2) | **COMPLETE** — real DADS subset. 0.981 accuracy, but a 4-feature baseline gets 0.933; see the confound below |
 | Visual / YOLOv8 (Layer 3) | Not started |
 | Sensor fusion (Layer 4) | Not started (stub only, see below) |
 | BICE | Not started |
@@ -84,7 +84,7 @@ two modules will say "SIMULATION DATA — not field validated."**
   `benchmark_rf_latency.py`, plus `make_synthetic_dronerf.py` for running the
   pipeline without the 40 GB download. Full instructions in
   [`docs/phase1_rf.md`](docs/phase1_rf.md).
-- **Tests**: 126 unit tests across the Phase 0 files plus `test_rf_labels.py`,
+- **Tests**: 203 unit tests across the Phase 0/1/2 files plus `test_rf_labels.py`,
   `test_rf_preprocess.py`, `test_rf_dataset.py`, `test_rf_model.py`,
   `test_rf_metrics.py`, `test_rf_detector.py`. All passing (see below).
 
@@ -121,7 +121,7 @@ after being asked about per the project's dependency policy.
 pytest tests/ -v
 ```
 
-Current result: **126 passed**, 0 failed (last verified 2026-08-27).
+Current result: **203 passed**, 0 failed (last verified 2026-08-28).
 
 ## Honest numbers
 
@@ -304,6 +304,66 @@ not scaling. The benchmark records load average and free memory into
 Re-measure on an idle i7 target before treating any of it as the real latency.
 The forward pass is ~90% of the cost, so there is clear headroom — see the
 follow-ups in [`docs/phase1_rf.md`](docs/phase1_rf.md).
+
+## Honest numbers — acoustic (Phase 2)
+
+Task: binary presence (`no_drone` / `drone`) on a **subset** of DADS
+(MIT licence, 16 kHz mono). Test = 8 row groups / 800 windows, split by row
+group. Produced by `scripts/eval_acoustic.py`; full output in
+[`docs/acoustic_eval_test.json`](docs/acoustic_eval_test.json).
+
+| metric | CNN | 4-feature baseline |
+|---|---|---|
+| accuracy | **0.9812** | 0.9325 |
+| balanced accuracy | **0.9812** | 0.9325 |
+| macro F1 | **0.9812** | 0.9325 |
+
+| class | precision | recall | F1 | support |
+|---|---|---|---|---|
+| no_drone | 0.992 | 0.970 | 0.981 | 400 |
+| drone | 0.971 | 0.993 | 0.981 | 400 |
+
+**The baseline column is the important one.** A logistic regression on four
+hand-crafted spectral features — zero-crossing rate, spectral centroid,
+spectral flatness, high-frequency ratio — reaches 0.9325 on the same split.
+A *single* feature with one threshold reaches 0.860. None of those describe
+anything drone-specific.
+
+The reason is structural: DADS draws its no-drone audio from environmental
+corpora (ESC-50, Speech Commands) and its drone audio from drone recordings,
+so the classes differ in microphone, gain, codec and noise floor as well as
+in drone presence. A model can score highly by recognising **recording
+provenance**. This is not train/test leakage — no split strategy fixes it —
+it is how the corpus was assembled. The CNN's contribution over a trivial
+recording-characteristics baseline is **~4.9 points**, not the ~48 its raw
+accuracy suggests.
+
+**Do not read this as equivalent to the RF binary result (F1 0.992).**
+DroneRF captured background and drone activity on the *same receivers in the
+same setup*, so it is not confounded this way. The two numbers look alike and
+are not the same kind of evidence.
+
+Clip duration was a second confound and *was* removable: no-drone clips
+average 7.25 s against drone clips' 0.60 s, so the pipeline takes **exactly
+one 0.496 s window per clip**, short enough that neither class needs padding.
+Both rules are enforced by tests. Details and the untried next steps are in
+[`docs/phase2_acoustic.md`](docs/phase2_acoustic.md).
+
+### Acoustic CPU latency — measured, on a busy box
+
+End-to-end (log-mel preprocessing + CNN forward), 200 reps, 0.496 s input:
+
+| torch threads | mean | median | p95 |
+|---|---|---|---|
+| 1 | 4.96 ms | 4.53 ms | 8.49 ms |
+| 2 | **3.87 ms** | 3.65 ms | 7.46 ms |
+| 4 | 5.49 ms | 2.65 ms | 16.02 ms |
+
+~128x faster than real time, and ~14x faster than the RF path, because the
+input is `(1, 64, 28)` against RF's `(2, 513, 64)`. Measured at load average
+3.64 on the 4-core dev box — an upper bound, with conditions recorded in
+[`docs/acoustic_latency.json`](docs/acoustic_latency.json). Re-measure on an
+idle i7 before quoting.
 
 ## Repo structure
 

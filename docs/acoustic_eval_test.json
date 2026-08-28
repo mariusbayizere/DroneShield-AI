@@ -1,0 +1,56 @@
+{
+  "n_samples": 800,
+  "accuracy": 0.98125,
+  "balanced_accuracy": 0.98125,
+  "macro": {
+    "precision": 0.9814937562140833,
+    "recall": 0.98125,
+    "f1": 0.9812476266527482
+  },
+  "weighted": {
+    "precision": 0.9814937562140833,
+    "recall": 0.98125,
+    "f1": 0.9812476266527482
+  },
+  "per_class": {
+    "no_drone": {
+      "precision": 0.9923273657289002,
+      "recall": 0.97,
+      "f1": 0.9810366624525917,
+      "support": 400
+    },
+    "drone": {
+      "precision": 0.9706601466992665,
+      "recall": 0.9925,
+      "f1": 0.9814585908529048,
+      "support": 400
+    }
+  },
+  "confusion_matrix": [
+    [
+      388,
+      12
+    ],
+    [
+      3,
+      397
+    ]
+  ],
+  "classes": [
+    "no_drone",
+    "drone"
+  ],
+  "meta": {
+    "checkpoint": "/home/marius/DroneShield-AI/weights/acoustic_cnn.pt",
+    "manifest": "/home/marius/DroneShield-AI/data/processed/dads/manifest.json",
+    "source_raw_dir": "/home/marius/DroneShield-AI/data/raw/dads",
+    "split": "test",
+    "task": "binary_presence",
+    "n_groups": 8,
+    "n_windows": 800,
+    "best_epoch": 6,
+    "windows_per_clip": 1,
+    "grouping": "split by row group (source-recording proxy), never by clip",
+    "dataset_note": "SUBSET of DADS (row groups fetched over HTTP range), not the full corpus"
+  }
+}

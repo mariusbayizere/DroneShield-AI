@@ -1,0 +1,7 @@
+{
+  "accuracy": 0.9325,
+  "balanced_accuracy": 0.9325000000000001,
+  "macro_f1": 0.9324995781223633,
+  "features": 4,
+  "note": "trivial baseline for contextualising the CNN"
+}

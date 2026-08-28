@@ -58,18 +58,53 @@ rf:
   weights_path: "weights/rf_cnn.pt"
 
 acoustic:
+  # DADS (huggingface.co/datasets/geronimobasso/drone-audio-detection-samples,
+  # MIT): 16 kHz mono int16 WAV. A SUBSET is used -- see docs/phase2_acoustic.md.
   sample_rate_hz: 16000
+  # ASPIRATIONAL, not implemented: DADS is mono, so no direction-of-arrival
+  # work is possible with it. Kept to record the design intent; a genuinely
+  # multi-channel corpus (IDMT, RWDA) would be needed to honour this.
   mic_array:
     geometry: "tetrahedral"
     num_mics: 4
   log_mel:
-    n_mels: 128
-    window_ms: 25
-    hop_ms: 10
-  mfcc:
-    n_mfcc: 40
-  classes: ["No_UAV", "Single_UAV", "Multiple_UAVs"]
-  weights_path: "weights/acoustic_resnet18.pt"
+    # n_mels=128 with a 25 ms window (400-point FFT, 201 bins) leaves 4 mel
+    # filters all-zero -- those bands emit a constant for every input.
+    # src/acoustic/preprocess.mel_filterbank now refuses that combination.
+    n_fft: 1024 # 64 ms at 16 kHz; 15.6 Hz per bin
+    hop_length: 256 # 16 ms
+    n_mels: 64
+    window: "hann"
+    # frames must keep window_samples under the shortest usable drone clip
+    # (0.50 s): drone clips average 0.60 s, no-drone clips 7.25 s, so a
+    # longer window would exclude most of one class and let clip duration
+    # stand in for the label.
+    frames: 28
+    # (frames - 1) * hop_length + n_fft -- keep in sync with the three above.
+    window_samples: 7936 # 0.496 s
+  dataset:
+    raw_dir: "data/raw/dads"
+    processed_dir: "data/processed/dads"
+    groups_per_class: 20 # row groups fetched per class (~2,000 clips each)
+    windows_per_clip: 1 # MUST stay 1: see docs/phase2_acoustic.md
+    val_fraction: 0.15
+    test_fraction: 0.20
+    seed: 0
+  model:
+    conv_filters: [32, 64, 128]
+    kernel_size: 3
+    dropout: 0.3
+  train:
+    batch_size: 64
+    epochs: 15
+    lr: 0.0003
+    lr_schedule: "cosine" # Phase 1: flat 1e-3 did not converge
+    lr_min: 0.00001
+    weight_decay: 0.0001
+    num_workers: 2
+    class_weighting: "sqrt" # Phase 1: inverse-frequency swung the boundary
+  classes: ["no_drone", "drone"]
+  weights_path: "weights/acoustic_cnn.pt"
 
 visual:
   model_name: "yolov8n"
