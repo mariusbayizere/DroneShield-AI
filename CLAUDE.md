@@ -46,6 +46,26 @@ section at the end of every session (rule 10 in the original task spec).
 
 ## Current phase
 
+> ### REPORTING RULE — acoustic 0.981 must never appear alone
+>
+> Acoustic accuracy is **0.9812**. A 4-feature logistic regression scores
+> **0.9325** on the same split; one feature with one threshold scores 0.860.
+> Real contribution over a trivial baseline: **~4.9 points**, not ~48.
+>
+> **Cause: dataset-provenance confound, NOT a leakage bug.** DADS takes
+> no-drone audio from environmental corpora (ESC-50, Speech Commands) and
+> drone audio from drone recordings, so the classes differ in mic, gain,
+> codec and noise floor as well as in drone presence. Train/test are
+> correctly separated -- the confound is in how the corpus was assembled, and
+> **no splitting strategy removes it.** Only a dataset recorded under matched
+> conditions would.
+>
+> **The acoustic 0.981 and the RF 0.992 are NOT equivalent evidence.**
+> DroneRF used the same receivers for background and drone activity, so it is
+> unconfounded. Never present them as comparable in any README, report,
+> slide, model card, or commit message. Any citation of the acoustic figure
+> must carry the 0.9325 baseline beside it.
+
 **Phase 1 — RF Classification Module: COMPLETE.**
 
 The real dataset is now on this machine, extracted, and CRC-verified

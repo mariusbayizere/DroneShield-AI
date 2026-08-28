@@ -11,7 +11,37 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phase 1 (RF classification) — COMPLETE
+## Status: Phases 1–2 COMPLETE (RF + Acoustic)
+
+> ### ⚠️ Read before quoting the acoustic 0.981
+>
+> The acoustic module scores **0.9812 accuracy**. A logistic regression on
+> **four hand-crafted spectral features scores 0.9325 on the same split**, and
+> a single feature with one threshold scores 0.860. The model's real
+> contribution over a trivial baseline is therefore **~4.9 points**, not the
+> ~48 points its raw accuracy suggests against chance.
+>
+> **This is a dataset-provenance confound, not a leakage bug.** DADS draws
+> its no-drone audio from environmental-sound corpora (ESC-50, Speech
+> Commands) and its drone audio from drone recordings. The two classes
+> therefore differ in microphone, gain staging, codec history and noise floor
+> as well as in whether a drone is present — so a model can score highly by
+> recognising *which corpus a clip came from*. Train and test are correctly
+> separated; the confound is in how the corpus was assembled, and **no
+> splitting strategy removes it.**
+>
+> **The acoustic 0.981 and the RF 0.992 are not equivalent evidence and must
+> never be presented as if they were.** DroneRF recorded background and drone
+> activity with the *same receivers in the same setup*, so its binary result
+> is not confounded with provenance. The two numbers look alike and mean
+> different things. Any write-up, slide, or report that cites the acoustic
+> figure must carry the 0.9325 baseline beside it.
+>
+> Fixing this requires a dataset whose drone and background audio were
+> captured under the same conditions — not more training. See
+> [`docs/phase2_acoustic.md`](docs/phase2_acoustic.md).
+
+### Phase 1 — RF classification
 
 The RF module is implemented, trained, and evaluated on the **real DroneRF
 dataset** (227 segments, 45 GB, every file CRC-verified against the source
@@ -32,10 +62,19 @@ Phase 1 is closed at this state deliberately: the remaining levers are
 documented and untried rather than half-explored, and no number here is
 tuned to match the source paper's projections.
 
+### Phase 2 — Acoustic
+
+Binary drone presence on a **subset** of DADS (MIT licence, 16 kHz mono):
+**0.9812 accuracy against a 0.9325 four-feature baseline** — see the warning
+above, which governs how this number may be reported. A second confound,
+clip duration (no-drone clips average 7.25 s against drone clips' 0.60 s),
+*was* removable and is removed: the pipeline takes exactly one 0.496 s window
+per clip, enforced by tests. Measured CPU latency 3.87 ms end to end.
+
 | Module | Status |
 |---|---|
 | RF (Layer 1) | **COMPLETE** — real DroneRF, 3 runs. Presence detection F1 0.992; type classification 0.652 (ceiling documented) |
-| Acoustic (Layer 2) | **COMPLETE** — real DADS subset. 0.981 accuracy, but a 4-feature baseline gets 0.933; see the confound below |
+| Acoustic (Layer 2) | **COMPLETE** — real DADS subset. 0.981 accuracy vs a 0.933 trivial baseline; **provenance-confounded, not comparable to the RF result** |
 | Visual / YOLOv8 (Layer 3) | Not started |
 | Sensor fusion (Layer 4) | Not started (stub only, see below) |
 | BICE | Not started |
