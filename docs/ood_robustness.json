@@ -1,0 +1,77 @@
+{
+  "validation_status": "SIMULATION DATA - not field validated",
+  "what_this_tests": "Whether the trivial baseline's separability depends on the exact simulator parameters. This is robustness WITHIN the simulated world only -- it says nothing about real drone behaviour.",
+  "trained_on": "data/sim/trajectories",
+  "in_distribution_accuracy": 1.0,
+  "chance_accuracy": 0.25,
+  "n_per_class": 200,
+  "seed": 777,
+  "factors": {
+    "noise": {
+      "shift": "--position-noise-m 6.0 --dropout-rate 0.20",
+      "absolute": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.4875,
+        "accuracy_drop": 0.5125
+      },
+      "scale_invariant": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.4875,
+        "accuracy_drop": 0.5125
+      }
+    },
+    "variability": {
+      "shift": "--variability 1.8",
+      "absolute": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.91375,
+        "accuracy_drop": 0.08625000000000005
+      },
+      "scale_invariant": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.91375,
+        "accuracy_drop": 0.08625000000000005
+      }
+    },
+    "geometry": {
+      "shift": "--protected-radius-m 320 --approach-radius-m 1200",
+      "absolute": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.68875,
+        "accuracy_drop": 0.31125
+      },
+      "scale_invariant": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.89875,
+        "accuracy_drop": 0.10124999999999995
+      }
+    },
+    "duration": {
+      "shift": "--duration-s 60",
+      "absolute": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.7075,
+        "accuracy_drop": 0.2925
+      },
+      "scale_invariant": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.7075,
+        "accuracy_drop": 0.2925
+      }
+    },
+    "all": {
+      "shift": "--protected-radius-m 320 --approach-radius-m 1200 --duration-s 90 --position-noise-m 5.0 --dropout-rate 0.15 --variability 1.6 --wind-mps 3.0 -2.0 0.0",
+      "absolute": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.26625,
+        "accuracy_drop": 0.73375
+      },
+      "scale_invariant": {
+        "in_distribution_accuracy": 1.0,
+        "ood_accuracy": 0.365,
+        "accuracy_drop": 0.635
+      }
+    }
+  },
+  "wall_clock_s": 392.7
+}
