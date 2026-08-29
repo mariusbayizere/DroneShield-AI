@@ -1,0 +1,267 @@
+{
+  "validation_status": "SIMULATION - grounded in real per-modality confidence distributions, but events are synthetically paired, not real synchronized recordings",
+  "what_is_real": "the per-modality presence distributions (each detector's own held-out test set)",
+  "what_is_synthetic": "the events -- RF, acoustic and visual come from three unrelated corpora and were paired by this script",
+  "what_is_assumed": "the error-correlation structure between modalities, swept over rho rather than measured; AND the entire visual no-drone distribution ('moderate'), because DUT's test split contains no drone-free images",
+  "cannot_conclude": "which rho reflects reality. Independent errors (rho=0) are the BEST case for fusion; real sensors share failure causes (distance, occlusion, weather, birds) that correlate their errors. This method cannot identify the true regime.",
+  "config": {
+    "events": 8000,
+    "prevalence": 0.5,
+    "rho_swept": [
+      0.0,
+      0.3,
+      0.6,
+      0.9
+    ],
+    "seed": 0,
+    "visual_negative_assumption": "moderate",
+    "fusion_weights": {
+      "rf": 0.35,
+      "acoustic": 0.25,
+      "visual": 0.3,
+      "context": 0.1
+    }
+  },
+  "runs": [
+    {
+      "rho": 0.0,
+      "n_events": 8000,
+      "prevalence": 0.5,
+      "per_modality": {
+        "rf": {
+          "threshold": 0.7000000000000001,
+          "f1": 0.9822222222222221,
+          "precision": 0.972378391591298,
+          "recall": 0.9922673983537041,
+          "accuracy": 0.982,
+          "tp": 3978,
+          "fp": 113,
+          "fn": 31,
+          "tn": 3878,
+          "roc_auc": 0.9982960538737727
+        },
+        "acoustic": {
+          "threshold": 0.86,
+          "f1": 0.9939774153074027,
+          "precision": 1.0,
+          "recall": 0.9880269393863806,
+          "accuracy": 0.994,
+          "tp": 3961,
+          "fp": 0,
+          "fn": 48,
+          "tn": 3991,
+          "roc_auc": 0.9990824953551327
+        },
+        "visual": {
+          "threshold": 0.385,
+          "f1": 0.8944132584870356,
+          "precision": 0.9634321911891737,
+          "recall": 0.8346221002743827,
+          "accuracy": 0.90125,
+          "tp": 3346,
+          "fp": 127,
+          "fn": 663,
+          "tn": 3864,
+          "roc_auc": 0.8753105562596911
+        }
+      },
+      "fused": {
+        "threshold": 0.53,
+        "f1": 0.9986282578875171,
+        "precision": 0.9985037406483791,
+        "recall": 0.9987528061860813,
+        "accuracy": 0.998625,
+        "tp": 4004,
+        "fp": 6,
+        "fn": 5,
+        "tn": 3985,
+        "roc_auc": 0.9999603747993974
+      },
+      "best_single_modality": "acoustic",
+      "best_single_f1": 0.9939774153074027,
+      "fusion_f1_gain_over_best_single": 0.004650842580114389,
+      "best_single_auc": 0.9990824953551327,
+      "fusion_auc_gain_over_best_single": 0.0008778794442646509
+    },
+    {
+      "rho": 0.3,
+      "n_events": 8000,
+      "prevalence": 0.5,
+      "per_modality": {
+        "rf": {
+          "threshold": 0.7000000000000001,
+          "f1": 0.9829665547681213,
+          "precision": 0.9726870078740157,
+          "recall": 0.9934656948982157,
+          "accuracy": 0.982875,
+          "tp": 3953,
+          "fp": 111,
+          "fn": 26,
+          "tn": 3910,
+          "roc_auc": 0.9984010184280704
+        },
+        "acoustic": {
+          "threshold": 0.86,
+          "f1": 0.9952020202020202,
+          "precision": 1.0,
+          "recall": 0.9904498617743152,
+          "accuracy": 0.99525,
+          "tp": 3941,
+          "fp": 0,
+          "fn": 38,
+          "tn": 4021,
+          "roc_auc": 0.9995087989612713
+        },
+        "visual": {
+          "threshold": 0.34,
+          "f1": 0.8934436999080279,
+          "precision": 0.9361233480176211,
+          "recall": 0.8544860517718019,
+          "accuracy": 0.898625,
+          "tp": 3400,
+          "fp": 232,
+          "fn": 579,
+          "tn": 3789,
+          "roc_auc": 0.8753460017241725
+        }
+      },
+      "fused": {
+        "threshold": 0.535,
+        "f1": 0.9943474437884688,
+        "precision": 0.9939728779507785,
+        "recall": 0.9947222920331742,
+        "accuracy": 0.994375,
+        "tp": 3958,
+        "fp": 24,
+        "fn": 21,
+        "tn": 3997,
+        "roc_auc": 0.9996298647981485
+      },
+      "best_single_modality": "acoustic",
+      "best_single_f1": 0.9952020202020202,
+      "fusion_f1_gain_over_best_single": -0.0008545764135513556,
+      "best_single_auc": 0.9995087989612713,
+      "fusion_auc_gain_over_best_single": 0.00012106583687720995
+    },
+    {
+      "rho": 0.6,
+      "n_events": 8000,
+      "prevalence": 0.5,
+      "per_modality": {
+        "rf": {
+          "threshold": 0.705,
+          "f1": 0.9848503510284518,
+          "precision": 0.9782236359187668,
+          "recall": 0.9915674603174603,
+          "accuracy": 0.984625,
+          "tp": 3998,
+          "fp": 89,
+          "fn": 34,
+          "tn": 3879,
+          "roc_auc": 0.9984401501696109
+        },
+        "acoustic": {
+          "threshold": 0.86,
+          "f1": 0.9950149551345963,
+          "precision": 1.0,
+          "recall": 0.9900793650793651,
+          "accuracy": 0.995,
+          "tp": 3992,
+          "fp": 0,
+          "fn": 40,
+          "tn": 3968,
+          "roc_auc": 0.9994723412298387
+        },
+        "visual": {
+          "threshold": 0.375,
+          "f1": 0.8949868073878627,
+          "precision": 0.9560315670800451,
+          "recall": 0.8412698412698413,
+          "accuracy": 0.9005,
+          "tp": 3392,
+          "fp": 156,
+          "fn": 640,
+          "tn": 3812,
+          "roc_auc": 0.8794450344822069
+        }
+      },
+      "fused": {
+        "threshold": 0.525,
+        "f1": 0.9859467455621301,
+        "precision": 0.9801470588235294,
+        "recall": 0.9918154761904762,
+        "accuracy": 0.98575,
+        "tp": 3999,
+        "fp": 81,
+        "fn": 33,
+        "tn": 3887,
+        "roc_auc": 0.9983523945532514
+      },
+      "best_single_modality": "acoustic",
+      "best_single_f1": 0.9950149551345963,
+      "fusion_f1_gain_over_best_single": -0.009068209572466124,
+      "best_single_auc": 0.9994723412298387,
+      "fusion_auc_gain_over_best_single": -0.0011199466765873245
+    },
+    {
+      "rho": 0.9,
+      "n_events": 8000,
+      "prevalence": 0.5,
+      "per_modality": {
+        "rf": {
+          "threshold": 0.7000000000000001,
+          "f1": 0.9837718219818047,
+          "precision": 0.9749025341130604,
+          "recall": 0.9928039702233251,
+          "accuracy": 0.9835,
+          "tp": 4001,
+          "fp": 103,
+          "fn": 29,
+          "tn": 3867,
+          "roc_auc": 0.9982712152558582
+        },
+        "acoustic": {
+          "threshold": 0.86,
+          "f1": 0.9950124688279303,
+          "precision": 1.0,
+          "recall": 0.9900744416873449,
+          "accuracy": 0.995,
+          "tp": 3990,
+          "fp": 0,
+          "fn": 40,
+          "tn": 3970,
+          "roc_auc": 0.9992418323530698
+        },
+        "visual": {
+          "threshold": 0.37,
+          "f1": 0.8938180863630398,
+          "precision": 0.9487322373920312,
+          "recall": 0.8449131513647643,
+          "accuracy": 0.898875,
+          "tp": 3405,
+          "fp": 184,
+          "fn": 625,
+          "tn": 3786,
+          "roc_auc": 0.8767646305104662
+        }
+      },
+      "fused": {
+        "threshold": 0.53,
+        "f1": 0.979591836734694,
+        "precision": 0.9707602339181286,
+        "recall": 0.9885856079404467,
+        "accuracy": 0.97925,
+        "tp": 3984,
+        "fp": 120,
+        "fn": 46,
+        "tn": 3850,
+        "roc_auc": 0.9958722053115487
+      },
+      "best_single_modality": "acoustic",
+      "best_single_f1": 0.9950124688279303,
+      "fusion_f1_gain_over_best_single": -0.015420632093236297,
+      "best_single_auc": 0.9992418323530698,
+      "fusion_auc_gain_over_best_single": -0.003369627041521106
+    }
+  ]
+}

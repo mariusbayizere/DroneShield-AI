@@ -494,6 +494,50 @@ truth; feeding it fusion's own guesses would be circular.
 Tests: 331 passing (+71 fusion: engine 25, buffer 20, contract 26). Buffer
 tests inject the clock -- no sleeps.
 
+**MONTE CARLO ESTIMATE (added later, does NOT soften the above).**
+`scripts/extract_presence_distributions.py` -> `docs/presence_distributions.json`
+pulls each detector's REAL presence distribution from its own held-out split;
+`scripts/fusion_monte_carlo.py` -> `docs/fusion_monte_carlo.json` samples
+synthetic events via a Gaussian copula at assumed correlation rho.
+
+Label: **"SIMULATION - grounded in real per-modality confidence distributions,
+but events are synthetically paired, not real synchronized recordings."**
+Real = the marginals. Synthetic = the pairing. Assumed = rho, AND the entire
+visual no-drone distribution (DUT test has 0 drone-free images).
+
+Real marginals: rf drone n=1776 mean .9324 / nodrone n=384 mean .3487;
+acoustic drone n=400 mean .9866 / nodrone n=400 mean .0542; visual drone
+n=2200 mean .6478 / **nodrone n=0**.
+
+| rho | best single (acoustic) F1 | fused F1 | gain |
+|---|---|---|---|
+| 0.00 | 0.9940 | 0.9986 | +0.0047 |
+| 0.30 | 0.9952 | 0.9943 | -0.0009 |
+| 0.60 | 0.9950 | 0.9859 | -0.0091 |
+| 0.90 | 0.9950 | 0.9796 | -0.0154 |
+
+**Fusion helps ONLY under independence, and hurts once errors correlate.**
+Sign pattern stable across all three visual-negative assumptions.
+
+**TWO ARTIFACTS THAT MUST TRAVEL WITH THIS TABLE:**
+1. **Near-zero headroom.** Acoustic alone is F1 .994 / AUC .999, so fusion has
+   ~.006 to win and dilution to lose.
+2. **That acoustic baseline is the CONFOUNDED one** (DADS provenance; a
+   4-feature baseline gets .9325). So the simulation is **biased AGAINST
+   fusion** by an unknown amount -- with a realistic acoustic layer there
+   would be more headroom.
+Also: rho=0 fused AUC hits 1.0000, which is a symptom of combining
+independent signals on independently sampled events, not a real property.
+
+**Never quote one row as "the" fusion result.** Correct summary: under
+independence fusion adds ~.005 F1; under plausible correlation it subtracts
+more; and the baseline is inflated. Which rho is real is unmeasurable without
+synchronized data. Full analysis: `docs/phase4_fusion.md` section 9.
+
+Tests: 350 passing (+19 Monte Carlo: copula marginals/correlation recovery,
+empirical inverse CDF, AUC and threshold sweep, and the qualitative check that
+independence favours fusion more than correlation does).
+
 **Next up:** Phase 5, on hold until the user says continue. Fusion is NOT
 "done" in the sense of validated -- only in the sense of built and tested.
 

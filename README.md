@@ -232,6 +232,42 @@ Also implemented honestly:
 71 fusion tests cover the arithmetic and the async buffering specifically
 (not just end-to-end smoke).
 
+#### Monte Carlo estimate — conditional, not measured
+
+`scripts/extract_presence_distributions.py` pulls each detector's **real**
+presence-probability distribution from its own held-out test set;
+`scripts/fusion_monte_carlo.py` samples synthetic events from those marginals
+under an assumed error-correlation `rho` and compares fusion against the best
+single sensor.
+
+> **SIMULATION — grounded in real per-modality confidence distributions, but
+> the events themselves are synthetically paired, not real synchronized
+> recordings.**
+
+| rho (assumed error correlation) | best single (acoustic) F1 | fused F1 | gain |
+|---|---|---|---|
+| 0.00 (independent) | 0.9940 | 0.9986 | **+0.0047** |
+| 0.30 | 0.9952 | 0.9943 | −0.0009 |
+| 0.60 | 0.9950 | 0.9859 | **−0.0091** |
+| 0.90 | 0.9950 | 0.9796 | **−0.0154** |
+
+*If sensor errors are independent, fusion improves F1 over the best single
+sensor by 0.005. If they are correlated at rho=0.6, fusion makes it **worse**
+by 0.009.* Which rho is real is **unmeasurable without synchronized field
+data** — and real sensors share failure causes (distance, occlusion, weather,
+birds) that push errors together, so rho=0 is almost certainly wrong.
+
+Two things keep this from being a verdict on fusion. **The headroom is nearly
+zero**: acoustic alone scores F1 0.994 on its own corpus, so fusion has ~0.006
+to win and dilution to lose. **And that acoustic baseline is the confounded
+one** — the DADS provenance confound means its near-perfect marginal partly
+reflects recording provenance, not drone detection. This simulation is
+therefore *biased against fusion* by an unknown amount. Full analysis, including
+what the method can and cannot establish, in
+[`docs/phase4_fusion.md`](docs/phase4_fusion.md) §9.
+
+**This adds to the "no fused accuracy" framing above; it does not replace it.**
+
 ## What's actually implemented right now
 
 - **Repo structure**: `data/{raw,processed,sim}`, `src/{common,rf,acoustic,

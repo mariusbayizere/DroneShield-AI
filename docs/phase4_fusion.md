@@ -333,3 +333,150 @@ clock, with adjudicated per-event truth, including true negatives: birds,
 aircraft, wind, RF interference, empty sky). With it, the open questions are:
 whether fusion beats the single best modality, whether renormalization or
 corroboration-weighting is right, and what the weights actually should be.
+
+---
+
+# 9. Monte Carlo fusion estimate under stated assumptions
+
+**This section ADDS to the "unanswerable" framing above. It does not soften
+it.** Section 8's conclusion stands unchanged: there is no measured fused
+accuracy, and there cannot be one without synchronized field data.
+
+What this adds is a *conditional* answer -- what follows from the real
+per-modality score distributions under explicitly stated correlation
+assumptions.
+
+## Label
+
+> **SIMULATION — grounded in real per-modality confidence distributions, but
+> the events themselves are synthetically paired, not real synchronized
+> recordings.**
+
+Precisely:
+
+| ingredient | status |
+|---|---|
+| per-modality presence distributions | **REAL** — each detector's own held-out test set |
+| pairing of three modalities into one "event" | **SYNTHETIC** — three unrelated corpora |
+| error-correlation structure between modalities | **ASSUMED** — swept, never measured |
+| visual no-drone distribution | **ASSUMED ENTIRELY** — DUT test has 0 drone-free images |
+
+## The real marginals (`scripts/extract_presence_distributions.py`)
+
+Extracted by re-running each trained checkpoint over its own held-out split
+(RF and acoustic read the split ids stored in their checkpoints), recording
+`1 - P(no_drone)` per sample. Output: `docs/presence_distributions.json`.
+
+| modality | drone-present (n, mean) | no-drone (n, mean) |
+|---|---|---|
+| rf | 1,776 · 0.9324 | 384 · 0.3487 |
+| acoustic | 400 · 0.9866 | 400 · 0.0542 |
+| visual | 2,200 · 0.6478 | **0 · none exist** |
+
+## Method
+
+A Gaussian copula imposes a chosen equicorrelation `rho` on three latent
+variables; each is mapped through the **empirical inverse CDF of that
+modality's real distribution for the event's true class**. Marginals therefore
+stay exactly as measured, and only the dependence is assumed. The real
+`FusionEngine` then scores each event, and fused performance is compared
+against each single modality at its own best-F1 operating point.
+
+19 tests (`tests/test_fusion_monte_carlo.py`) verify the sampler reproduces
+the requested marginals and correlation and that the metric code is correct.
+
+## Result (8,000 events per row, prevalence 0.5, moderate visual-negative assumption)
+
+| rho | best single | single F1 | fused F1 | F1 gain | AUC gain |
+|---|---|---|---|---|---|
+| 0.00 | acoustic | 0.9940 | 0.9986 | **+0.0047** | +0.0009 |
+| 0.30 | acoustic | 0.9952 | 0.9943 | −0.0009 | +0.0001 |
+| 0.60 | acoustic | 0.9950 | 0.9859 | **−0.0091** | −0.0011 |
+| 0.90 | acoustic | 0.9950 | 0.9796 | **−0.0154** | −0.0034 |
+
+Stated the way it must be quoted:
+
+> *If sensor errors are independent, fusion improves F1 over the best single
+> sensor by 0.005 points. If errors are correlated at rho=0.6, the
+> "improvement" is −0.009 — fusion makes it worse. At rho=0.9, −0.015.*
+
+Sensitivity to the assumed visual negatives (6,000 events):
+
+| visual-negative assumption | gain at rho=0 | gain at rho=0.6 |
+|---|---|---|
+| optimistic | +0.0035 | −0.0045 |
+| moderate | +0.0047 | −0.0091 |
+| pessimistic | +0.0004 | −0.0196 |
+
+The sign pattern is stable across all three: **small positive under
+independence, negative under correlation.**
+
+## Why the gain is so small — and why that is mostly an ARTIFACT
+
+Per-modality detail at rho=0:
+
+| modality | F1 | AUC |
+|---|---|---|
+| rf | 0.9822 | 0.9983 |
+| **acoustic** | **0.9940** | **0.9991** |
+| visual | 0.8944 | 0.8753 |
+
+**There is almost no headroom.** Acoustic alone scores F1 0.994 / AUC 0.999 on
+its own corpus, so fusion has ~0.006 of F1 to win and everything to lose by
+dilution. That is the dominant driver of the table above.
+
+**And that acoustic baseline is the confounded one.** Phase 2 established that
+DADS draws no-drone audio from environmental corpora and drone audio from
+drone recordings, so the classes differ in microphone, gain, codec and noise
+floor as well as in drone presence — a 4-feature logistic regression scores
+0.9325 on the same split. The near-perfect acoustic marginal fed into this
+simulation therefore reflects **recording provenance as much as drone
+detection.**
+
+So this simulation is **biased against fusion**, by an unknown amount: it
+compares fusion against an unrealistically strong acoustic sensor. With a
+realistically-performing acoustic layer there would be far more headroom and
+fusion would plausibly look better. **How much better is not estimable**,
+because the unconfounded acoustic performance is itself unknown.
+
+A second artifact: the three marginals come from corpora of very different
+difficulty (acoustic near-separable, visual much harder). Pairing them treats
+one "event" as simultaneously easy for one sensor and hard for another, which
+is not a coherent physical scenario. The rho=0 fused AUC of **1.0000** is a
+symptom — perfect separation is what you get from combining independent
+signals on independently sampled events, not a property any real system has.
+
+## What this method CAN tell us
+
+* Whether fusion is **plausible** to help, conditional on an assumed
+  correlation structure — a genuine step up from "nothing can be said".
+* **The direction and rough magnitude of the correlation sensitivity**: the
+  benefit is monotonically decreasing in rho and turns negative somewhere
+  between rho=0.0 and rho=0.3 under these marginals. That is a real,
+  actionable warning about fixed-weight fusion.
+* That the **current weighting can actively hurt** when a strong sensor is
+  diluted by weaker correlated ones — an argument for the adaptive weighting
+  of Eq. 3 that is currently uncalibrated.
+
+## What this method CANNOT tell us
+
+* **Which rho is real.** Fusion's benefit hinges on it, and it is unmeasurable
+  without synchronized field data. Real sensors share failure causes —
+  distance, occlusion, weather, birds, RF interference — that push errors
+  together, so rho=0 is almost certainly wrong, and it is the only setting
+  where fusion wins here.
+* **Whether fusion actually helps in the field.** Every number above inherits
+  the synthetic pairing, the assumed correlation, the assumed visual
+  negatives, and the confounded acoustic marginal.
+* **A tuned operating threshold.** The thresholds above are fitted to
+  simulated data and must not be deployed.
+
+**Do not quote any single row of these tables as "the" fusion result.** The
+honest one-line summary is: *under independence fusion adds ~0.005 F1; under
+plausible correlation it subtracts more than that; and the comparison is
+against an acoustic baseline known to be inflated by a corpus confound.*
+
+## What would replace this with a real answer
+
+The same synchronized multi-modal capture named in section 8 — which would
+also, for the first time, let `rho` be **measured** instead of swept.
