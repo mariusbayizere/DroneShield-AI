@@ -28,6 +28,7 @@ from src.acoustic.dataset import CLASSES
 from src.acoustic.model import AcousticCNN
 from src.acoustic.preprocess import preprocess_window, window_samples_for
 from src.common.config import Config, load_config
+from src.common.presence import presence_probability_from
 from src.common.schema import ModalityOutput
 
 MODALITY = "acoustic"
@@ -139,13 +140,16 @@ class AcousticDetector:
 
         best = int(np.argmax(probs))
         samples = int(np.asarray(waveform).shape[-1])
+        probabilities = {name: float(p) for name, p in zip(self.classes, probs)}
         metadata: dict[str, Any] = {
             "sample_rate_hz": self.sample_rate,
             "weights": self.weights_source,
             "window_samples": samples,
             "window_seconds": round(samples / self.sample_rate, 4),
             "n_mels": self.n_mels,
-            "probabilities": {name: float(p) for name, p in zip(self.classes, probs)},
+            "probabilities": probabilities,
+            # P(drone present), NOT P(argmax class) -- see src/common/presence.py.
+            "presence_probability": presence_probability_from(probabilities),
         }
         if snr_db is not None:
             metadata["snr_db"] = float(snr_db)

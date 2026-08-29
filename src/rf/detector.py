@@ -29,6 +29,7 @@ from src.common.config import Config, load_config
 from src.common.schema import ModalityOutput
 from src.rf.labels import canonical_label_order, order_labels
 from src.rf.model import RFSpectrogramCNN
+from src.common.presence import presence_probability_from
 from src.rf.preprocess import preprocess_window, window_samples_for
 
 MODALITY = "rf"
@@ -169,12 +170,19 @@ class RFDetector:
         latency_ms = (time.perf_counter() - start) * 1000.0
 
         best = int(np.argmax(probs))
+        probabilities = {name: float(p) for name, p in zip(self.classes, probs)}
         metadata: dict[str, Any] = {
             "band": BAND_LABEL,
             "task": self.task,
             "weights": self.weights_source,
             "window_samples": int(np.asarray(pair).shape[-1]),
-            "probabilities": {name: float(p) for name, p in zip(self.classes, probs)},
+            "probabilities": probabilities,
+            # P(drone present), NOT P(argmax class). Fusion needs evidence of
+            # presence; `confidence` is confidence in whichever label won, so
+            # for a `no_drone` prediction it is evidence of ABSENCE. Summing
+            # every non-no_drone class keeps this correct for the binary,
+            # drone_type and flight_mode tasks alike.
+            "presence_probability": presence_probability_from(probabilities),
         }
         if snr_db is not None:
             metadata["snr_db"] = float(snr_db)

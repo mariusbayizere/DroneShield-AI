@@ -426,6 +426,77 @@ paying), larger backbone (s/m, measure latency), higher imgsz (960/1280,
 ~quadratic cost), and drone-free imagery to make false alarms measurable at
 all.
 
+**Phase 4 — Sensor Fusion (Layer 4): PIPELINE COMPLETE, NO FUSED ACCURACY.**
+Full analysis in `docs/phase4_fusion.md`.
+
+> ### REPORTING RULE -- fusion has a PIPELINE, not an ACCURACY
+>
+> RF/acoustic/visual were trained on three unsynchronized datasets (DroneRF,
+> DADS, DUT Anti-UAV). **No recording exists where all three saw the same
+> event**, so there is no synchronized ground truth and **no fused accuracy
+> number can exist yet.** Every fusion scenario in this repo is hand-
+> constructed; the weights are design-doc proposals, NEVER fitted. All fusion
+> output carries **"SIMULATION DATA - not field validated"**, same discipline
+> as BICE/GNN-SIM. Never let "the fusion pipeline works" drift into "fusion
+> achieves X".
+
+**CRITICAL DEFECT FOUND AND FIXED IN STEP 1 -- do not regress this.**
+`ModalityOutput.confidence` is confidence in the EMITTED LABEL, so for a
+`no_drone` prediction it is evidence of ABSENCE. Real detectors on noise gave
+rf 0.605 / acoustic 0.9825 / visual 0.75, all labelled `no_drone`; feeding
+`.confidence` into Eq. 2 yields **T = 0.68 from three unanimous negatives.**
+Fix: every detector now publishes `metadata["presence_probability"]` =
+P(drone present) (`src/common/presence.py`, `1 - P(no_drone)`, correct for
+binary/drone_type/flight_mode alike). `src/fusion/adapters.py` **RAISES**
+rather than falling back to `confidence` -- that fallback IS the bug. Same
+inputs now give T = 0.0133. Regression-tested.
+
+Note RF's deployed checkpoint is `drone_type` (`[no_drone, bebop, ar,
+phantom]`) while acoustic/visual are `[no_drone, drone]` -- the three layers
+do NOT share a label vocabulary, which is why presence is derived as
+`1 - P(no_drone)` rather than by naming drone classes.
+
+What exists (`src/fusion/`): `presence.py` shim in `src/common/`,
+`adapters.py` (refuses to guess), `engine.py` (Eq. 2 fixed weights,
+explainable `FusedThreat`), `buffer.py` (500 ms sliding window keyed on
+OBSERVATION timestamp, not arrival), `context.py`, `adaptive.py` (Eq. 3
+mechanism, uncalibrated, unused). Script: `scripts/fusion_scenarios.py` ->
+`docs/fusion_scenarios.json`.
+
+**Design decisions with honest costs, recorded:**
+1. **Renormalization over present terms** treats a missing modality as
+   uninformative, not negative (a camera that hasn't reported is not evidence
+   of empty sky). COST: T becomes independent of evidence QUANTITY -- acoustic
+   alone at 0.95 gives T=0.9500, ABOVE three agreeing sensors at 0.8739. The
+   alternative (no renormalization) caps a lone sensor at its own weight,
+   which is worse. Neither is validated; real data would settle it.
+2. **Window membership keyed on observation timestamp**, not arrival, so one
+   physical event is not scattered across windows by the slow camera.
+   Eviction filters rather than popping (buffer is not sorted).
+3. **`NullContext` returns None, not 0.0** -- 0.0 would assert "context says
+   no threat". A CONSTANT context term shifts all scores equally and CANNOT
+   change ranking (measured: 0.6000 -> 0.6100; test-enforced). Do not read a
+   nonzero context contribution as "using context".
+4. **Empty window returns None, not 0.0** -- no evidence != evidence of none.
+
+**C_context reality check:** implemented = `NullContext` (default),
+`TimeOfDayContext` (real signal, UNCALIBRATED prior). Aspirational, listed in
+code as `ASPIRATIONAL_PROVIDERS`: ADS-B cross-check (what the paper assumed --
+needs live feed + sensor geolocation + bearing, we have none), geofencing,
+authorized-flight whitelist, weather, site incident history.
+
+**Eq. 3 adaptive weighting:** mechanism only. Beta(1,1) uniform prior; with no
+observations reliability is 0.5 for all, so `weights()` returns the base
+weights UNCHANGED -- switching it on cannot silently change results.
+`calibrated: False` everywhere. Needs real field incidents with adjudicated
+truth; feeding it fusion's own guesses would be circular.
+
+Tests: 331 passing (+71 fusion: engine 25, buffer 20, contract 26). Buffer
+tests inject the clock -- no sleeps.
+
+**Next up:** Phase 5, on hold until the user says continue. Fusion is NOT
+"done" in the sense of validated -- only in the sense of built and tested.
+
 **Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
 detection (F1 0.992); 4-class type classification (0.652) is reported
 honestly as not working, with untried levers listed rather than

@@ -1,0 +1,540 @@
+{
+  "validation_status": "SIMULATION DATA - not field validated",
+  "warning": "Every scenario here is hand-constructed. No sensor produced these numbers. These results demonstrate that the fusion arithmetic and buffering behave as specified; they are NOT evidence of detection performance, and there is no fused accuracy number in this project.",
+  "why": "RF, acoustic and visual were trained on three unsynchronized datasets (DroneRF, DADS, DUT Anti-UAV). No recording exists in which all three observed the same event.",
+  "scenarios": [
+    {
+      "scenario": "all_three_agree_drone",
+      "description": "RF 0.85, acoustic 0.90, visual 0.88 -- unanimous strong detection",
+      "checking": "T should be high and close to the inputs, since all agree",
+      "inputs": [
+        {
+          "modality": "rf",
+          "presence_probability": 0.85,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.9,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "visual",
+          "presence_probability": 0.88,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.873889,
+        "present_terms": [
+          "rf",
+          "acoustic",
+          "visual"
+        ],
+        "missing_terms": [
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.9,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "rf",
+            "value": 0.85,
+            "configured_weight": 0.35,
+            "effective_weight": 0.388889,
+            "contribution": 0.330556,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "acoustic",
+            "value": 0.9,
+            "configured_weight": 0.25,
+            "effective_weight": 0.277778,
+            "contribution": 0.25,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "visual",
+            "value": 0.88,
+            "configured_weight": 0.3,
+            "effective_weight": 0.333333,
+            "contribution": 0.293333,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "all_three_agree_no_drone",
+      "description": "The regression case: three confident NEGATIVE verdicts",
+      "checking": "T must be LOW. Using .confidence instead of presence_probability would have produced ~0.68 here -- the defect this guards",
+      "inputs": [
+        {
+          "modality": "rf",
+          "presence_probability": 0.02,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.02,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "visual",
+          "presence_probability": 0.0,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.013333,
+        "present_terms": [
+          "rf",
+          "acoustic",
+          "visual"
+        ],
+        "missing_terms": [
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.9,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "rf",
+            "value": 0.02,
+            "configured_weight": 0.35,
+            "effective_weight": 0.388889,
+            "contribution": 0.007778,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "acoustic",
+            "value": 0.02,
+            "configured_weight": 0.25,
+            "effective_weight": 0.277778,
+            "contribution": 0.005556,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "visual",
+            "value": 0.0,
+            "configured_weight": 0.3,
+            "effective_weight": 0.333333,
+            "contribution": 0.0,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "visual_not_yet_reported",
+      "description": "RF 0.85 and acoustic 0.90 in; camera still processing (92 ms)",
+      "checking": "Fuse without blocking; visual weight renormalized away, and listed in missing_terms rather than scored as 0",
+      "inputs": [
+        {
+          "modality": "rf",
+          "presence_probability": 0.85,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.9,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.870833,
+        "present_terms": [
+          "rf",
+          "acoustic"
+        ],
+        "missing_terms": [
+          "visual",
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.6,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "rf",
+            "value": 0.85,
+            "configured_weight": 0.35,
+            "effective_weight": 0.583333,
+            "contribution": 0.495833,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "acoustic",
+            "value": 0.9,
+            "configured_weight": 0.25,
+            "effective_weight": 0.416667,
+            "contribution": 0.375,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "acoustic_only",
+      "description": "Fastest sensor alone at 4 ms -- the earliest possible decision",
+      "checking": "T equals the single input after renormalization",
+      "inputs": [
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.95,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.95,
+        "present_terms": [
+          "acoustic"
+        ],
+        "missing_terms": [
+          "rf",
+          "visual",
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.25,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "acoustic",
+            "value": 0.95,
+            "configured_weight": 0.25,
+            "effective_weight": 1.0,
+            "contribution": 0.95,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "disagreement_rf_vs_visual",
+      "description": "RF strongly says drone (0.95), camera strongly says nothing (0.02)",
+      "checking": "T should land mid-range; fusion must not let one modality dominate",
+      "inputs": [
+        {
+          "modality": "rf",
+          "presence_probability": 0.95,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.5,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "visual",
+          "presence_probability": 0.02,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.515,
+        "present_terms": [
+          "rf",
+          "acoustic",
+          "visual"
+        ],
+        "missing_terms": [
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.9,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "rf",
+            "value": 0.95,
+            "configured_weight": 0.35,
+            "effective_weight": 0.388889,
+            "contribution": 0.369444,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "acoustic",
+            "value": 0.5,
+            "configured_weight": 0.25,
+            "effective_weight": 0.277778,
+            "contribution": 0.138889,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "visual",
+            "value": 0.02,
+            "configured_weight": 0.3,
+            "effective_weight": 0.333333,
+            "contribution": 0.006667,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "weak_evidence_everywhere",
+      "description": "Three ambiguous readings, none decisive",
+      "checking": "T should stay low-to-mid -- weak evidence must not sum into a strong claim",
+      "inputs": [
+        {
+          "modality": "rf",
+          "presence_probability": 0.35,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.4,
+          "offset_ms": 0.0
+        },
+        {
+          "modality": "visual",
+          "presence_probability": 0.3,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.347222,
+        "present_terms": [
+          "rf",
+          "acoustic",
+          "visual"
+        ],
+        "missing_terms": [
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.9,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "rf",
+            "value": 0.35,
+            "configured_weight": 0.35,
+            "effective_weight": 0.388889,
+            "contribution": 0.136111,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "acoustic",
+            "value": 0.4,
+            "configured_weight": 0.25,
+            "effective_weight": 0.277778,
+            "contribution": 0.111111,
+            "source": "SYNTHETIC"
+          },
+          {
+            "term": "visual",
+            "value": 0.3,
+            "configured_weight": 0.3,
+            "effective_weight": 0.333333,
+            "contribution": 0.1,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "single_strong_visual",
+      "description": "Camera alone, very confident -- the only sensor that localizes",
+      "checking": "T high on one modality; explainability must show it stood alone",
+      "inputs": [
+        {
+          "modality": "visual",
+          "presence_probability": 0.97,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.97,
+        "present_terms": [
+          "visual"
+        ],
+        "missing_terms": [
+          "rf",
+          "acoustic",
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.3,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "visual",
+            "value": 0.97,
+            "configured_weight": 0.3,
+            "effective_weight": 1.0,
+            "contribution": 0.97,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "stale_rf_outside_window",
+      "description": "RF observed 800 ms ago (outside the 500 ms window), acoustic fresh",
+      "checking": "Stale RF must be evicted, NOT fused -- T reflects acoustic only",
+      "inputs": [
+        {
+          "modality": "rf",
+          "presence_probability": 0.99,
+          "offset_ms": -800.0
+        },
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.2,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.2,
+        "present_terms": [
+          "acoustic"
+        ],
+        "missing_terms": [
+          "rf",
+          "visual",
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.25,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "acoustic",
+            "value": 0.2,
+            "configured_weight": 0.25,
+            "effective_weight": 1.0,
+            "contribution": 0.2,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "duplicate_acoustic_frames",
+      "description": "Fast sensor reports twice in one window (0.30 then 0.85)",
+      "checking": "Most recent observation per modality wins; not averaged, not doubled",
+      "inputs": [
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.3,
+          "offset_ms": -100.0
+        },
+        {
+          "modality": "acoustic",
+          "presence_probability": 0.85,
+          "offset_ms": 0.0
+        }
+      ],
+      "result": {
+        "threat_score": 0.85,
+        "present_terms": [
+          "acoustic"
+        ],
+        "missing_terms": [
+          "rf",
+          "visual",
+          "context"
+        ],
+        "renormalized": true,
+        "weight_mass_present": 0.25,
+        "timestamp": 1700000000.0,
+        "contributions": [
+          {
+            "term": "acoustic",
+            "value": 0.85,
+            "configured_weight": 0.25,
+            "effective_weight": 1.0,
+            "contribution": 0.85,
+            "source": "SYNTHETIC"
+          }
+        ],
+        "context": {
+          "name": "null",
+          "implemented": true,
+          "constant": true,
+          "note": "No contextual data source is connected. C_context is omitted and alpha/beta/gamma are renormalized over the modalities actually present. This is the default and the honest state of the system."
+        },
+        "validation_status": "SIMULATION DATA - not field validated"
+      }
+    },
+    {
+      "scenario": "context_term_effect",
+      "description": "Same three inputs, NullContext vs TimeOfDayContext",
+      "checking": "A constant context term shifts T but cannot change the ranking of one observation against another",
+      "threat_without_context": 0.6,
+      "threat_with_time_of_day": 0.61,
+      "context_description": {
+        "name": "time_of_day",
+        "implemented": true,
+        "constant": true,
+        "night_value": 0.7,
+        "day_value": 0.3,
+        "night_hours_utc": [
+          21,
+          5
+        ],
+        "note": "UNCALIBRATED ASSUMPTION, not a measurement: encodes a guess that night flights are more suspicious. Constant within a period, so it shifts scores without changing their ranking."
+      }
+    }
+  ]
+}

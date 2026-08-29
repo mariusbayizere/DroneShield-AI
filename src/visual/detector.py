@@ -145,6 +145,16 @@ class VisualDetector:
             "conf_threshold": self.conf_threshold,
             "n_detections": len(detections),
             "detections": detections,
+            # P(drone present) for fusion: the best surviving box score, or 0.0
+            # when nothing cleared the threshold. NOT `confidence`, which for a
+            # `no_drone` verdict reports confidence in ABSENCE.
+            #
+            # 0.0 is a floor, not a calibrated zero: boxes below
+            # `conf_threshold` were already discarded by `predict_boxes`, so a
+            # weak-but-real detection is deliberately not carried through.
+            "presence_probability": (
+                max(d["confidence"] for d in detections) if detections else 0.0
+            ),
         }
         if source is not None:
             metadata["source"] = source

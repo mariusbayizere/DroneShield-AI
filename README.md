@@ -11,7 +11,7 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual)
+## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual) · Phase 4 PIPELINE built (Fusion)
 
 > ### ⚠️ Read before quoting the acoustic 0.981
 >
@@ -171,6 +171,66 @@ small-object task is guaranteed to score near zero, unlike a majority-class
 baseline on a classification task. **This is not the analogue of Phase 2's
 result**, where a trivial baseline scored 0.9325 against the model's 0.9812
 and demolished the headline.
+
+### Phase 4 — Sensor fusion (PIPELINE only, no fused accuracy)
+
+Implements the design document's Eq. 2, `T = αR + βA + γV + δC_context`, with
+a 500 ms sliding window so fusion never blocks on the slowest sensor. Full
+detail in [`docs/phase4_fusion.md`](docs/phase4_fusion.md).
+
+> ### ⚠️ THERE IS NO FUSED ACCURACY NUMBER, AND THERE CANNOT BE ONE YET
+>
+> **Phase 4 delivers a working, tested fusion PIPELINE — not a validated fused
+> ACCURACY.** That distinction must never be blurred.
+>
+> The three layers were trained on three *independently collected,
+> unsynchronized* datasets: DroneRF, DADS, and DUT Anti-UAV. **No recording
+> exists in which all three sensors observed the same drone at the same
+> moment.** There is therefore no synchronized ground truth to score a fused
+> decision against, and no amount of better code closes that gap.
+>
+> Consequently: every fusion scenario in this repo is **hand-constructed**;
+> the weights (0.35 / 0.25 / 0.30 / 0.10) are the design document's proposals
+> and have **never been fitted to anything**; and all fusion output carries
+> **SIMULATION DATA — not field validated**, the same discipline applied to
+> BICE and GNN-SIM.
+>
+> A real fused accuracy claim would need a synchronized multi-modal capture on
+> one clock, with adjudicated per-event truth **including true negatives**
+> (birds, aircraft, wind, RF interference, empty sky) — then the question that
+> actually matters could be asked: *does fusion beat the single best
+> modality?* It is currently unanswerable.
+
+**One real defect was found and fixed before any fusion was built.** Running
+all three real detectors on noise gave `no_drone` at confidences 0.605, 0.9825
+and 0.75. `ModalityOutput.confidence` is confidence *in the emitted label*, so
+for a negative prediction it is evidence of **absence** — feeding it into Eq. 2
+would have scored **T = 0.68 from three sensors that unanimously said nothing
+is there.** Every detector now publishes
+`metadata["presence_probability"]` = P(drone present), and the fusion adapter
+**raises rather than falling back** to `confidence`. Same inputs now fuse to
+**T = 0.0133**, pinned by a regression test.
+
+Also implemented honestly:
+
+- **C_context** — `NullContext` (default) returns `None`, not `0.0`, so the
+  engine renormalizes rather than asserting "context says no threat".
+  `TimeOfDayContext` is real but an **uncalibrated prior**. ADS-B cross-check
+  (what the paper assumed), geofencing, weather, flight whitelists and site
+  history are **aspirational** — listed in code as `ASPIRATIONAL_PROVIDERS`, not
+  silently stubbed. A constant context term shifts every score equally and
+  **cannot change ranking**; that is test-enforced.
+- **Adaptive weighting (Eq. 3)** — mechanism implemented, `calibrated: False`,
+  unused by the pipeline. With its uniform Beta(1,1) prior it returns the fixed
+  weights unchanged, so switching it on cannot silently change results before
+  real outcomes exist. Calibration needs field incident data we don't have.
+- **A trade-off worth knowing:** renormalizing over present terms makes T
+  independent of how much evidence there is — acoustic alone at 0.95 scores
+  0.9500, *above* three agreeing sensors at 0.8739. The alternative is worse in
+  the other direction. Neither is validated; real data would settle it.
+
+71 fusion tests cover the arithmetic and the async buffering specifically
+(not just end-to-end smoke).
 
 ## What's actually implemented right now
 
