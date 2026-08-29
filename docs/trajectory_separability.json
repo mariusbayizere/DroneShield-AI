@@ -1,0 +1,91 @@
+{
+  "validation_status": "SIMULATION DATA - not field validated",
+  "purpose": "trivial-baseline separability of the intent archetypes, measured BEFORE any model is trained on them",
+  "archetype_caveat": "Intent classes are AUTHORED ARCHETYPES, not observed behaviour. No corpus of real drone incursions with adjudicated intent exists for this project. A classifier trained on this data learns to invert this generator; its accuracy measures archetype separability, NOT intent recognition. See scripts/trajectory_separability.py and docs/phase5_sim.md.",
+  "classes": [
+    "transit",
+    "surveillance",
+    "approach",
+    "evasive"
+  ],
+  "features": [
+    "mean_distance_m",
+    "min_distance_m",
+    "distance_trend",
+    "mean_speed_mps",
+    "std_speed_mps",
+    "mean_abs_heading_change_rad",
+    "std_altitude_m",
+    "mean_closing_speed_mps"
+  ],
+  "n_trajectories": 1000,
+  "n_train": 700,
+  "n_test": 300,
+  "baseline_accuracy": 0.9866666666666667,
+  "baseline_macro_f1": 0.9866666666666668,
+  "per_class": {
+    "transit": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 75
+    },
+    "surveillance": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 75
+    },
+    "approach": {
+      "precision": 0.9733333333333334,
+      "recall": 0.9733333333333334,
+      "f1": 0.9733333333333334,
+      "support": 75
+    },
+    "evasive": {
+      "precision": 0.9733333333333334,
+      "recall": 0.9733333333333334,
+      "f1": 0.9733333333333334,
+      "support": 75
+    }
+  },
+  "confusion_matrix": [
+    [
+      75,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      75,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      73,
+      2
+    ],
+    [
+      0,
+      0,
+      2,
+      73
+    ]
+  ],
+  "single_feature_accuracy": {
+    "mean_distance_m": 0.5366666666666666,
+    "min_distance_m": 0.6066666666666667,
+    "distance_trend": 0.44666666666666666,
+    "mean_speed_mps": 0.41333333333333333,
+    "std_speed_mps": 0.35333333333333333,
+    "mean_abs_heading_change_rad": 0.46,
+    "std_altitude_m": 0.4866666666666667,
+    "mean_closing_speed_mps": 0.5266666666666666
+  },
+  "chance_accuracy": 0.25,
+  "verdict": "ARCHETYPES ARE TRIVIALLY SEPARABLE. A learned model on this data is mostly re-deriving these eight features. Any Phase 6 BICE accuracy MUST be quoted beside this number.",
+  "reporting_rule": "Any Phase 6 BICE accuracy on this dataset must be reported next to this baseline. The gap between them is BICE's real contribution; the absolute number is not."
+}

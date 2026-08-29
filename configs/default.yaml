@@ -128,6 +128,21 @@ alert:
     critical_max: 0.85
     # >= critical_max is SWARM_CRITICAL
 
+# Phase 5 trajectory simulator. SIMULATION DATA -- not field validated.
+# Intent classes are authored archetypes, not observed behaviour.
+sim:
+  n_per_class: 250
+  duration_s: 120.0
+  protected_radius_m: 200.0
+  approach_radius_m: 800.0
+  # Per-flight behavioural spread. 0.0 gives a degenerate generator whose
+  # classes a trivial 8-feature baseline separates at 0.9967.
+  variability: 1.0
+  position_noise_m: 2.0
+  dropout_rate: 0.05
+  seed: 0
+  out_dir: "data/sim/trajectories"
+
 bice:
   window_steps: 300 # 30s @ 10Hz
   sample_rate_hz: 10

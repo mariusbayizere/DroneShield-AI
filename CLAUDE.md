@@ -541,6 +541,62 @@ independence favours fusion more than correlation does).
 **Next up:** Phase 5, on hold until the user says continue. Fusion is NOT
 "done" in the sense of validated -- only in the sense of built and tested.
 
+**Phase 5 — Trajectory Simulation Framework (`src/sim/`): COMPLETE.** Full
+analysis in `docs/phase5_sim.md`. NOTE: Phase 5 is the SIMULATOR; BICE is
+Phase 6 (the repo structure in README is the source of truth on numbering).
+
+> ### REPORTING RULE -- Phase 6 BICE must be quoted beside 0.9867
+>
+> **A trivial 8-feature logistic regression classifies these intent archetypes
+> at 0.9867** (chance 0.25). Fixed-parameter generator: 0.9967, with ONE
+> feature (`mean_closing_speed_mps`) at 0.9700. Artifacts:
+> `docs/trajectory_separability.json`, `..._fixed.json`.
+>
+> The classes are archetypes SOMEONE WROTE DOWN, so a model trained on them
+> learns to invert this generator. **BICE has ~1.3 accuracy points of headroom
+> on this dataset.** A high BICE number would describe the simulator, not
+> intent recognition. Quote the gap, never the absolute value.
+
+**What is real vs invented:** kinematic envelope + flight physics are REAL
+constraints (DJI Phantom-4 class, same family as DroneRF's drones,
+test-enforced). Intent class DEFINITIONS and which behaviours mean which
+intent are INVENTED. Observation noise/dropout are ASSUMED (not fitted to any
+real tracker).
+
+**Behavioural variability exists to create overlap.** The first fixed-parameter
+version was near-perfectly separable. Each flight now samples cruise speed,
+orbit radius, approach speed, jitter, plus ABORTED approaches and DWELLING
+transits; transit miss distance reaches 4x protected radius. An aborted
+approach genuinely resembles surveillance. This is added realism, not
+number-tuning -- both settings are measured and reported, and it moved the
+baseline only 1 point. Pushing further would be inventing difficulty.
+
+**Every trajectory is verified against the kinematic envelope before being
+written** (`kinematics.violations`); a breach raises. This CAUGHT A REAL BUG:
+hard altitude clamping zeroed vertical velocity instantaneously = impossible
+acceleration. Fixed physically with `altitude_barrier` (decelerate before the
+bound), NOT by weakening the check.
+
+What exists (`src/sim/`): `kinematics.py`, `scenario.py`, `patterns.py`
+(4 archetypes: transit/surveillance/approach/evasive + `sample_params`),
+`observation.py` (NaN dropout, NEVER interpolated), `generate.py`,
+`features.py`. Also `src/common/baseline.py` -- hand-rolled multinomial softmax
+regression + stratified split, reusable (sklearn still not approved).
+Scripts: `generate_trajectories.py`, `trajectory_separability.py`,
+`plot_trajectories.py`. Config: `sim:` block in `configs/default.yaml`.
+
+Dataset: 1,000 flights (250/class), 120 s @ 10 Hz = 1,200 steps, matching
+`bice.window_steps` 300 with room to window. 68 ms/flight, 68 s total.
+`data/sim/` is gitignored -- regenerate; the manifest records seed/scenario/
+limits/observation so a set is exactly reproducible.
+
+Tests: 396 passing (+46 Phase 5). Includes a pinned test that the trivial
+baseline still exceeds 0.90 -- if the generator changes enough to break it, the
+reporting rule above needs revisiting.
+
+**Next up:** Phase 6 (BICE), on hold until the user says continue. It is
+bounded in advance by the 0.9867 ceiling above.
+
 **Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
 detection (F1 0.992); 4-class type classification (0.652) is reported
 honestly as not working, with untried levers listed rather than
