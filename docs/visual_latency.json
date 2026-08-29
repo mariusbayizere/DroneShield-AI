@@ -1,0 +1,50 @@
+{
+  "modality": "visual",
+  "weights": "weights/visual_yolov8n.pt",
+  "imgsz": 640,
+  "input_shape": [
+    720,
+    1280,
+    3
+  ],
+  "cpu": "Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz",
+  "cpu_count": 4,
+  "torch_version": "2.12.0+cpu",
+  "by_threads": {
+    "1": {
+      "reps": 50,
+      "mean_ms": 108.89,
+      "median_ms": 108.37,
+      "p90_ms": 111.78,
+      "min_ms": 105.42,
+      "max_ms": 125.32,
+      "stdev_ms": 2.96,
+      "load_average_1min": 3.05,
+      "free_ram_gb": 3.78
+    },
+    "2": {
+      "reps": 50,
+      "mean_ms": 91.75,
+      "median_ms": 89.88,
+      "p90_ms": 96.75,
+      "min_ms": 86.93,
+      "max_ms": 110.18,
+      "stdev_ms": 4.39,
+      "load_average_1min": 2.97,
+      "free_ram_gb": 3.77
+    },
+    "4": {
+      "reps": 50,
+      "mean_ms": 100.98,
+      "median_ms": 96.8,
+      "p90_ms": 116.77,
+      "min_ms": 93.93,
+      "max_ms": 138.11,
+      "stdev_ms": 8.78,
+      "load_average_1min": 3.29,
+      "free_ram_gb": 3.77
+    }
+  },
+  "measured_at": "2026-08-29T07:03:19",
+  "caveat": "Upper bound. Measured on the loaded dev box, not the i7/16GB target named in the project rules; see load_average_1min per row. Re-measure on an idle target before quoting."
+}

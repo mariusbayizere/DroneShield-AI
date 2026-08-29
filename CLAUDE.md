@@ -277,11 +277,48 @@ not disturbed.
 2,000/class), `data/processed/dads/` (3,987 windows; 13 no-drone clips
 dropped as too short, 0 drone clips dropped), `weights/acoustic_cnn.pt`.
 
-**Phase 3 — Visual Module (Layer 3): IN PROGRESS.** Real data (DUT Anti-UAV,
+**Phase 3 — Visual Module (Layer 3): COMPLETE.** Real data (DUT Anti-UAV,
 MIT). Full analysis in `docs/phase3_visual.md`.
 
-**No accuracy number exists yet** -- infrastructure is complete and tested;
-the 10-epoch training run is the thing that produces reportable numbers.
+**Result: test-split AP50 0.8782 / mAP50-95 0.5480** (2,200 untouched images,
+`weights/visual_yolov8n.pt` = epoch 10, `docs/visual_eval_test.json`).
+Precision 0.937 / recall 0.810 at conf 0.25. Constant-box trivial baseline
+scores 0.0000.
+
+**Ultralytics cross-check: mAP50 0.8833 / mAP50-95 0.5497** on the same
+predictions -- within 0.005 of our hand-rolled `src/visual/metrics.py`. That
+agreement, plus the untouched test split, is the real support for the number;
+the trivial baseline is a WEAK floor (see below), not strong evidence.
+
+> ### The baseline here is NOT the Phase 2 analogue
+>
+> The constant-box baseline scores 0.0, but the median DUT box is 0.031x0.031
+> of the frame, so a fixed box essentially never reaches IoU 0.5. A
+> constant-box baseline on a small-object detection task is *guaranteed* to
+> score ~0, unlike a majority-class baseline on classification. It rules out a
+> class of self-deception and nothing more. Do NOT present "+0.878 over
+> baseline" as comparable to Phase 2's "+4.9 points over a 0.9325 baseline".
+
+> ### Do not quote `precision_at_full_recall_sweep` (0.055)
+>
+> The eval JSON sweeps predictions at conf 0.001 so the PR curve is complete
+> for AP (a ranking metric), producing 36,357 low-confidence false positives.
+> That field is NOT the model's precision. At the conf 0.25 operating point
+> precision is **0.937**. Quote 0.937, never 0.055.
+
+**UNDER-TRAINED, demonstrably.** Val mAP50 by epoch: .585 .664 .635 .703 .707
+.772 .783 .787 .796 **.816**. The run ended on its BEST epoch, epoch 10 gave
+the second-largest mAP50 gain (+2.0) and the largest mAP50-95 gain (+3.2), and
+recall broke a three-epoch ~0.72 plateau to 0.740. **0.8782 is where a
+10-epoch CPU budget lands, not a ceiling. More epochs is the top untried
+lever.** Epoch 3 dipped and recovered; that was the only non-monotonic step.
+
+**Measured CPU latency** (50 reps, full detect path incl. letterbox + NMS,
+1280x720 in at imgsz 640): **91.75 ms mean / 89.88 median at 2 threads**;
+108.89 at 1, 100.98 at 4. **4 threads slower than 2** -- same contention
+result as Phase 1, consistent with 2 physical cores. Upper bound: load ~3,
+browser running, not the idle i7 target. `docs/visual_latency.json`.
+Context: RF 54.4 ms, acoustic 3.87 ms at 2 threads.
 
 > ### REPORTING RULE -- never quote image-level accuracy for the visual layer
 >
@@ -329,11 +366,20 @@ including a simulated mid-copy interruption.
    (2 physical cores / 4 threads)** -- weaker than the "4 cores" in the notes
    above and not the i7 target.
 
-**Run in flight:** 10 epochs, full split, **full 2,600-image validation every
-epoch**, imgsz 640, batch 8, `--close-mosaic 3`. ~25 h.
-`runs/visual/run1_10ep_640.log`. Note ultralytics' `close_mosaic` defaults to
-10, which at a 10-epoch budget would disable mosaic for the ENTIRE run; 3
-keeps it active for epochs 1-7.
+**The run (done):** 10 epochs, full split, full 2,600-image validation every
+epoch, imgsz 640, batch 8, `--close-mosaic 3`. `runs/visual/run1_10ep_640/`.
+Ultralytics' `close_mosaic` defaults to 10, which at a 10-epoch budget would
+disable mosaic for the ENTIRE run; 3 keeps it active for epochs 1-7. Verified
+in the log (`Closing dataloader mosaic` appeared after epoch 7, not before
+epoch 1).
+
+**CLOCK ARTIFACT -- do not quote `results.csv` timings as CPU cost.**
+Ultralytics logged 18.119 h; the script's `perf_counter` logged 12.98 h. Both
+are right: ultralytics uses `time.time()`, the script uses CLOCK_MONOTONIC,
+which does NOT advance during suspend. **The laptop slept 5.14 h overnight.**
+So epoch 9 appears to take 6.12 h vs ~1.3 h for neighbours; minus suspend it
+is 0.98 h. True CPU-active training was ~13 h. The controlled pilot figure
+(12.4 s/it) remains the reference.
 
 `train_visual.py` also has `--val-subset N` (deterministic, hardlinked) to cut
 val cost; **off** for this run so the val curve and the final eval share a
@@ -355,8 +401,11 @@ passes an absolute path so run output stays in the repo.
 
 Tests: 260 passing (Phase 0's 13 + RF + acoustic + 57 visual across 4 files).
 
-**Next up:** finish the training run, then `eval_visual.py` on the full test
-split and `benchmark_visual_latency.py` on an idle machine.
+**Next up:** Phase 4 — sensor fusion, on hold until the user says continue.
+Visual untried levers in priority order: more epochs (cheapest, clearly still
+paying), larger backbone (s/m, measure latency), higher imgsz (960/1280,
+~quadratic cost), and drone-free imagery to make false alarms measurable at
+all.
 
 **Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
 detection (F1 0.992); 4-class type classification (0.652) is reported

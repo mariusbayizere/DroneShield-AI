@@ -1,9 +1,8 @@
 # Phase 3 — Visual detection (Layer 3), YOLOv8n on DUT Anti-UAV
 
-**Status: infrastructure complete and verified; the training run that
-produces the reportable numbers is IN PROGRESS. No detection accuracy is
-claimed in this document yet.** Everything below that carries a number is
-measured; everything else is explicitly marked as pending.
+**Status: training COMPLETE (10 epochs). Test-split evaluation and the CPU
+latency benchmark are the remaining steps.** Everything below that carries a
+number is measured.
 
 Real data (DUT Anti-UAV, MIT licence). Project rule 1 satisfied.
 
@@ -172,15 +171,30 @@ Timing pilot (`--fraction 0.05 --epochs 1`, logged in
 | **one epoch, end to end** | **0.345 h** (logged) | **≈ 2.5 h/epoch** |
 
 A conventional 40-epoch fine-tune is therefore ~4 days of wall clock on this
-machine. **The planned run is 10 epochs on the full split (~25 h)**, a budget
-chosen deliberately: enough for a COCO-pretrained backbone to yield a genuine
-reportable number on a single-class task, short of convergence, and it will
-be reported as under-trained rather than as this architecture's ceiling.
+machine. **The run was 10 epochs on the full split**, a budget chosen
+deliberately: enough for a COCO-pretrained backbone to yield a genuine
+reportable number on a single-class task, short of convergence, and reported
+as under-trained rather than as this architecture's ceiling.
 
-Validation runs on the **full 2,600-image val split every epoch** (13.9
-min/epoch, ~2.3 h of the ~25 h total). `train_visual.py` also supports
+### What the run actually cost, and a clock artifact worth knowing
+
+Ultralytics logged **18.119 h**; the script's own timer logged **12.98 h**
+(`wall_clock_s: 46734`). The gap is not a bug in either: ultralytics measures
+with `time.time()`, the script with `time.perf_counter()` (CLOCK_MONOTONIC),
+and **CLOCK_MONOTONIC does not advance while the machine is suspended.** The
+laptop slept for **5.14 h** overnight.
+
+That matters for anything read off `results.csv`, whose cumulative `time`
+column is wall-clock: epoch 9 appears to have taken 6.12 h against ~1.3 h for
+its neighbours. Subtracting the suspend gives **0.98 h**, in line with the
+rest. **Do not quote the `results.csv` timings as CPU cost** -- the honest
+per-epoch figure is ~1.3 h from the unaffected epochs, and the controlled
+pilot measurement (12.4 s/it) remains the reference.
+
+Validation ran on the **full 2,600-image val split every epoch** (13.9
+min/epoch). `train_visual.py` also supports
 `--val-subset N`, which validates on a deterministic hardlinked subset to cut
-that cost; it is **off** for this run, so the per-epoch validation curve is
+that cost; it was **off** for this run, so the per-epoch validation curve is
 computed on exactly the same full-split basis as the final evaluation and the
 two are directly comparable. The final reported evaluation runs on the
 separate, untouched 2,200-image **test** split.
@@ -200,16 +214,120 @@ This run therefore sets **`--close-mosaic 3`**: mosaic is active for epochs
 of the epoch budget. Recorded per-run in `train_summary.json` as
 `close_mosaic` and `mosaic_active_epochs`.
 
-## 7. Inference latency
+## 6b. Training result: the validation curve
+
+Full 2,600-image val split, scored by ultralytics each epoch. Mosaic active
+epochs 1-7, off for 8-10.
+
+| epoch | precision | recall | mAP50 | mAP50-95 |
+|---|---|---|---|---|
+| 1 | 0.745 | 0.538 | 0.585 | 0.235 |
+| 2 | 0.785 | 0.605 | 0.664 | 0.310 |
+| 3 | 0.810 | 0.545 | 0.635 | 0.293 |
+| 4 | 0.861 | 0.624 | 0.703 | 0.339 |
+| 5 | 0.833 | 0.663 | 0.707 | 0.379 |
+| 6 | 0.881 | 0.694 | 0.772 | 0.397 |
+| 7 | 0.904 | 0.716 | 0.783 | 0.424 |
+| 8 | 0.907 | 0.721 | 0.787 | 0.438 |
+| 9 | 0.928 | 0.718 | 0.796 | 0.446 |
+| **10** | **0.930** | **0.740** | **0.816** | **0.478** |
+
+`best.pt` is epoch 10; its confirmation pass scored 0.934 / 0.738 / 0.816 /
+0.478.
+
+**The run ended on its best epoch and was still improving.** Epoch 10 produced
+the second-largest mAP50 gain of the whole run (+2.0) and the largest
+mAP50-95 gain (+3.2), and recall broke out of a three-epoch plateau at ~0.72
+to reach 0.740. Epoch 3 dipped (recall -6 points) and recovered; that was the
+only non-monotonic step and it was noise.
+
+**So 10 epochs is demonstrably under-trained, and this is the single most
+valuable untried lever.** 0.816 mAP50 is where a 10-epoch budget lands on this
+machine, not where YOLOv8n on DUT tops out. Any longer run should be expected
+to beat it, and the number must never be presented as this architecture's
+ceiling.
+
+Note also the shape: precision 0.93 against recall 0.74. The model is usually
+right when it fires and misses roughly a quarter of drones -- exactly the
+failure mode section 4a predicts from a median box of 13.9 px. Small-object
+recall is the binding constraint, not optimisation.
+
+## 6c. TEST-SPLIT RESULT (the reportable number)
+
+`weights/visual_yolov8n.pt` (epoch 10) on the untouched 2,200-image test
+split. Full report: `docs/visual_eval_test.json`.
+
+| | value |
+|---|---|
+| **AP50** | **0.8782** |
+| **mAP50-95** | **0.5480** |
+| constant-box baseline AP50 | **0.0000** |
+| gain over baseline | +0.8782 |
+| image-level recall @ conf 0.25 | 0.8795 (1,935 of 2,200 images fire) |
+| image-level false-alarm rate | **not measurable** (0 negatives) |
+
+**Cross-check passed.** Ultralytics independently scores mAP50 **0.8833** and
+mAP50-95 **0.5497** against our 0.8782 / 0.5480 -- agreement within 0.005 on
+both. Two independent AP implementations on the same predictions land in the
+same place, so `src/visual/metrics.py` is doing what it claims.
+
+Test (AP50 0.878) scores *higher* than val (mAP50 0.816). The test split is
+simply easier; nothing was tuned on test, and the val curve selected only the
+epoch.
+
+### Read the baseline honestly: it is a weak floor, not a strong one
+
+The constant-box baseline scores **exactly 0.0**, so the model's entire 0.878
+is real contribution. But that deserves less celebration than it looks. The
+median DUT box is 0.031 x 0.031 of the frame, so a fixed box at the median
+location essentially never reaches IoU 0.5 with a real drone -- a constant-box
+baseline on a small-object detection task is *guaranteed* to score near zero,
+in a way a majority-class baseline on a classification task is not.
+
+**So this is NOT the analogue of Phase 2's finding.** There, a trivial
+4-feature baseline scored 0.9325 against the model's 0.9812 and demolished the
+headline. Here the trivial baseline establishes only that localisation cannot
+be faked from dataset statistics -- a much lower bar. It is worth having (it
+rules out a class of self-deception) but clearing it is not by itself strong
+evidence of quality. The real supports for this number are the ultralytics
+cross-check and the untouched test split.
+
+### One number in the JSON that will be misread
+
+`precision_at_full_recall_sweep` is **0.055**, with 36,357 false positives
+against 2,124 true positives. That is *not* the model's precision. Predictions
+are swept at conf 0.001 so the precision-recall curve is complete for AP,
+which is a ranking metric; nearly all of those 36k boxes sit far below any
+usable threshold. At the operating threshold of 0.25, precision is **0.937**
+(ultralytics). Quote 0.937, never 0.055.
+
+## 7. Inference latency (project rule 3)
 
 `scripts/benchmark_visual_latency.py` times the full `VisualDetector.detect`
-path — letterboxing, normalisation, forward pass and NMS — because that is
-what a deployment pays, and records load average and free RAM per row for the
-reason Phase 1 learned the hard way (numbers on a loaded box varied 2x, and 4
-threads came out slower than 2).
+path -- letterboxing, normalisation, forward pass and NMS -- because that is
+what a deployment pays.
 
-**Not yet run**: it would contend with the training run in progress and both
-measurements would be garbage. Pending.
+Measured on the trained checkpoint, 50 reps, 1280x720 input at imgsz 640:
+
+| threads | mean | median | p90 | load avg |
+|---|---|---|---|---|
+| 1 | 108.89 ms | 108.37 ms | 111.78 ms | 3.05 |
+| **2** | **91.75 ms** | **89.88 ms** | 96.75 ms | 2.97 |
+| 4 | 100.98 ms | 96.80 ms | 116.77 ms | 3.29 |
+
+**2 threads is the optimum and 4 is slower than 2** -- the same contention
+result Phase 1 found, consistent with 2 physical cores. Ultralytics' own
+per-image figures during test eval (140.4 ms inference + 4.0 ms preprocess +
+0.7 ms postprocess) are the same order, measured under heavier concurrent
+load.
+
+**Upper bound, not a target-hardware number.** Taken at load average ~3 on the
+i5-6200U dev box with a browser running, not on the idle i7 / 16 GB target
+named in the project rules. Re-measure before quoting as a deployment figure.
+
+For context against the other layers: RF 54.4 ms and acoustic 3.87 ms at 2
+threads. Visual is ~24x the acoustic cost, which is expected -- the input is a
+640x640x3 image against acoustic's (1, 64, 28) spectrogram.
 
 ## 8. Fusion contract
 
@@ -239,11 +357,29 @@ Scripts: `fetch_dut_antiuav.py`, `prepare_dut.py`, `train_visual.py`,
 Tests: `test_visual_convert.py` (19), `test_visual_detector.py` (14),
 `test_visual_metrics.py` (18), `test_visual_train_guards.py` (6).
 
-## 10. Pending before Phase 3 can be called complete
+## 10. Status and the top untried lever
 
-1. The 10-epoch training run finishes (~23 h).
-2. `eval_visual.py` on the full test split → AP50, mAP50-95, and the
-   constant-box baseline beside them.
-3. `benchmark_visual_latency.py` on an otherwise-idle machine.
-4. README + CLAUDE.md updated with the real numbers, including whatever the
-   gain over the trivial baseline turns out to be — including if it is small.
+**Phase 3 is COMPLETE.** All three measurements are in: training (10 epochs),
+test-split evaluation (AP50 0.8782, cross-checked), and CPU latency (91.75 ms
+at 2 threads).
+
+**Untried, in order of expected value:**
+
+1. **More epochs.** The run ended on its best epoch with the second-largest
+   mAP50 gain of the whole run and no sign of saturation (see 6b). 0.8782 is
+   where a 10-epoch budget lands, not a ceiling. This is by far the cheapest
+   remaining gain -- it needs only machine time.
+2. **A larger backbone.** YOLOv8n was chosen for the CPU target; s/m would
+   likely help small-object recall, at a latency cost that has to be measured
+   rather than assumed against the 91.75 ms budget.
+3. **Higher input resolution.** 640 leaves the median drone at ~1.7 stride-8
+   cells (4a). 960 or 1280 directly attacks the binding constraint, at roughly
+   quadratic cost.
+4. **Drone-free imagery for false-alarm measurement.** Not a model change, but
+   the largest gap in what can be *claimed* (4b). Without negatives this layer
+   has no measurable false-alarm rate at all.
+
+**What must accompany any citation of 0.8782:** it is a box-level AP50 on
+DUT's test split, from a deliberately under-trained 10-epoch run, and it says
+nothing about false-alarm behaviour because the split contains no drone-free
+images.

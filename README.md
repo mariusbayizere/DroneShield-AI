@@ -11,7 +11,7 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phases 1–2 COMPLETE (RF + Acoustic) · Phase 3 IN PROGRESS (Visual)
+## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual)
 
 > ### ⚠️ Read before quoting the acoustic 0.981
 >
@@ -85,14 +85,29 @@ per clip, enforced by tests. Measured CPU latency 3.87 ms end to end.
 explicitly stated otherwise. Every README/docstring/model card for those
 two modules will say "SIMULATION DATA — not field validated."**
 
-### Phase 3 — Visual detection (IN PROGRESS, no accuracy claimed yet)
+### Phase 3 — Visual detection
 
 YOLOv8n fine-tuned on **DUT Anti-UAV** (10,000 real ground-level drone
-images, MIT licence). The data pipeline, conversion, metrics, detector,
-training, eval and benchmark scripts are complete and tested; **the training
-run that produces reportable numbers has not finished, so this README states
-no visual accuracy figure.** Full detail in
+images, MIT licence), 10 epochs on CPU. Full detail in
 [`docs/phase3_visual.md`](docs/phase3_visual.md).
+
+| test split (2,200 images, untouched) | |
+|---|---|
+| **AP50** | **0.8782** |
+| **mAP50-95** | **0.5480** |
+| precision @ conf 0.25 | 0.937 |
+| recall @ conf 0.25 | 0.810 |
+| constant-box trivial baseline AP50 | 0.0000 |
+| CPU latency (2 threads) | 91.75 ms mean |
+
+Scored by our own `src/visual/metrics.py`; **ultralytics independently gives
+mAP50 0.8833 / mAP50-95 0.5497 on the same predictions** — agreement within
+0.005, which is the main evidence the metric code is right.
+
+**The run is deliberately under-trained and it shows.** Epoch 10 produced the
+second-largest mAP50 gain of the whole run and the curve had not flattened, so
+0.8782 is where a 10-epoch CPU budget lands, *not* this architecture's
+ceiling. More epochs is the top untried lever.
 
 > ### ⚠️ DUT has NO drone-free images in val or test
 >
@@ -122,8 +137,14 @@ Two further facts that shape what this layer can do:
 
 Reporting discipline follows Phase 2: `eval_visual.py` scores a **constant-box
 trivial baseline** (one median-sized box at the median location on every
-image) using the *same* AP implementation as the model, so the headline
-number arrives with something to be read against.
+image) using the *same* AP implementation as the model. It scores **0.0000**,
+so the model's 0.8782 is all real contribution — but read that as a *weak*
+floor, not a strong one. The median DUT box is 0.031×0.031 of the frame, so a
+fixed box essentially never reaches IoU 0.5; a constant-box baseline on a
+small-object task is guaranteed to score near zero, unlike a majority-class
+baseline on a classification task. **This is not the analogue of Phase 2's
+result**, where a trivial baseline scored 0.9325 against the model's 0.9812
+and demolished the headline.
 
 ## What's actually implemented right now
 
