@@ -11,7 +11,7 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual) · Phase 4 PIPELINE built (Fusion) · Phase 5 COMPLETE (Trajectory simulator)
+## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual) · Phase 4 PIPELINE built (Fusion) · Phases 5–6 COMPLETE (Simulator + BICE)
 
 > ### ⚠️ Read before quoting the acoustic 0.981
 >
@@ -439,6 +439,73 @@ not exist for this project. That data limitation bounds Phase 6 in advance. The
 code is straightforward to extend if such data appears — `INTENT_CLASSES` and
 the controllers are the only things that would change, and the separability
 probe would immediately re-measure the new ceiling.
+
+### Phase 6 — BICE, behavioural intent classification (SIMULATION DATA)
+
+BiLSTM (128×2, bidirectional) + 8-head temporal self-attention, 870k
+parameters, with a classification head and a 30/60/120 s trajectory-prediction
+head. Trained on Phase 5's simulator. Full detail in
+[`docs/phase6_bice.md`](docs/phase6_bice.md).
+
+> ### GROUND RULE 12 — never quote BICE accuracy alone
+>
+> **BICE: 0.9487, trivial baseline: 0.8988, lift: +0.0500 points.**
+>
+> The lift is the result; the accuracy is not. The intent classes are authored
+> archetypes, so a model trained on them is partly learning to invert the
+> generator.
+
+**The premise needed correcting first.** Phase 5's 1.0000 baseline was measured
+on *full 120 s flight summaries*. BICE works on **30 s windows**, where the same
+baseline scores **0.8988** — a third of a flight makes "did it close on the
+asset" much less visible. So BICE had ~10 points of headroom, not zero, and the
+in-distribution comparison was a real contest. Both figures are correct for
+their own task and must not be conflated.
+
+#### The research question: does temporal structure survive distribution shift?
+
+The 8 baseline features are per-flight summary statistics that **discard
+temporal order**; BICE sees the sequence. Both trained on identical flights,
+tested on identical shifts:
+
+| shift | BICE | baseline | lift | BICE drop | baseline drop |
+|---|---|---|---|---|---|
+| observation noise | 0.6217 | 0.4025 | **+0.2192** | +0.3271 | +0.4963 |
+| behavioural variability | 0.8196 | 0.7342 | +0.0854 | +0.1292 | +0.1646 |
+| site geometry | 0.8733 | 0.7963 | +0.0771 | +0.0754 | +0.1025 |
+| all combined | 0.6100 | 0.4642 | **+0.1458** | +0.3387 | +0.4346 |
+| **mean drop** | | | | **0.2176** | **0.2995** |
+
+**Answer: yes — temporal structure degrades less, by 0.0819 points averaged
+over the shifts, winning on every individual shift.** The advantage is largest
+exactly where Phase 5 found the baseline weakest — observation noise — which
+makes mechanistic sense: a sequence model can average evidence over 300
+timesteps, while a summary statistic has already collapsed the sequence before
+noise can cancel.
+
+**But read the absolute levels.** Both models fall heavily — BICE to 0.62 under
+noise against 0.25 chance. An 8-point advantage over something that has itself
+dropped 30 points is **not robustness**; temporal structure degrades *less*, it
+does not hold up. And every shift is a shift of *our own generator's
+parameters*, so none of this is evidence about real drone behaviour.
+
+#### Trajectory prediction — the clearest positive result
+
+Not subject to the headroom argument, and scored against two trivial predictors:
+
+| horizon | BICE | constant velocity | stays put |
+|---|---|---|---|
+| +30 s | **91.5 m** | 234.3 m | 232.7 m |
+| +60 s | **153.0 m** | 496.4 m | 436.1 m |
+| +120 s | **305.1 m** | 1078.6 m | 780.2 m |
+
+BICE beats both at every horizon by roughly 2.5×. For scale though: 305 m of
+error at 120 s is not small against a 200 m protected radius — much better than
+naive, still far from precise.
+
+**Under-trained.** Validation accuracy ended on its best epoch (0.956 at epoch
+15 of 15) with both heads still improving — 0.9487 is where a 15-epoch budget
+lands, not a ceiling. Same signature as Phase 3.
 
 ## What's actually implemented right now
 

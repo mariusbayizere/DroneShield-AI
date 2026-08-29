@@ -1,0 +1,170 @@
+{
+  "validation_status": "SIMULATION DATA - not field validated",
+  "reporting_rule": "GROUND RULE 12: quote BICE accuracy ONLY with the trivial baseline and the lift. The lift is the result; the accuracy is not.",
+  "research_question": "The baseline scores 1.0000 in-distribution, so BICE cannot beat it there. The question is whether temporal structure survives distribution shift better than per-flight summary statistics.",
+  "checkpoint": "weights/bice.pt",
+  "model_parameters": 870030,
+  "in_distribution": {
+    "bice_accuracy": 0.94875,
+    "baseline_accuracy": 0.89875,
+    "lift": 0.04999999999999993,
+    "bice_macro_f1": 0.9486638826941549,
+    "baseline_macro_f1": 0.8985678771619972,
+    "bice_per_class": {
+      "transit": {
+        "precision": 0.9396984924623115,
+        "recall": 0.935,
+        "f1": 0.93734335839599,
+        "support": 200
+      },
+      "surveillance": {
+        "precision": 0.9339622641509434,
+        "recall": 0.99,
+        "f1": 0.9611650485436893,
+        "support": 200
+      },
+      "approach": {
+        "precision": 0.949238578680203,
+        "recall": 0.935,
+        "f1": 0.942065491183879,
+        "support": 200
+      },
+      "evasive": {
+        "precision": 0.9739583333333334,
+        "recall": 0.935,
+        "f1": 0.9540816326530612,
+        "support": 200
+      }
+    },
+    "bice_confusion_matrix": [
+      [
+        187,
+        13,
+        0,
+        0
+      ],
+      [
+        1,
+        198,
+        1,
+        0
+      ],
+      [
+        8,
+        0,
+        187,
+        5
+      ],
+      [
+        3,
+        1,
+        9,
+        187
+      ]
+    ],
+    "n_test_windows": 800,
+    "n_test_flights": 200,
+    "trajectory_rmse_m": {
+      "30s": 91.53944192920851,
+      "60s": 153.0389300994246,
+      "120s": 305.071220520461
+    },
+    "trajectory_constant_velocity_rmse_m": {
+      "30s": 234.30787392493406,
+      "60s": 496.43454227470636,
+      "120s": 1078.5573848982667
+    },
+    "trajectory_stationary_rmse_m": {
+      "30s": 232.7390442379585,
+      "60s": 436.0812458982211,
+      "120s": 780.2389281749913
+    },
+    "trajectory_beats_both_baselines": {
+      "30s": true,
+      "60s": true,
+      "120s": true
+    },
+    "trajectory_improvement_over_constant_velocity_m": {
+      "30s": 142.76843199572556,
+      "60s": 343.39561217528177,
+      "120s": 773.4861643778057
+    },
+    "mean_distance_actually_travelled_m": {
+      "30s": 177.82729089143697,
+      "60s": 318.92513545029715,
+      "120s": 525.960379967703
+    },
+    "trajectory_note": "RMSE in metres is meaningless alone -- ground rule 12's logic applies here too. Read it against BOTH trivial predictors: constant velocity (it keeps doing what it was doing) and stationary (it stays put). Note mean_distance_actually_travelled_m is a mean of norms and is NOT comparable to an RMSE; the stationary RMSE is the correct scale reference."
+  },
+  "out_of_distribution": {
+    "noise": {
+      "dataset": "data/sim/bice/ood_noise",
+      "bice_accuracy": 0.6216666666666667,
+      "baseline_accuracy": 0.4025,
+      "lift": 0.21916666666666668,
+      "bice_drop_from_in_distribution": 0.3270833333333333,
+      "baseline_drop_from_in_distribution": 0.49625,
+      "bice_macro_f1": 0.55485775899003,
+      "baseline_macro_f1": 0.36762566484925385,
+      "bice_trajectory_rmse_m": {
+        "30s": 111.08506233611588,
+        "60s": 201.4590517481158,
+        "120s": 388.0813072897332
+      },
+      "n_windows": 2400
+    },
+    "variability": {
+      "dataset": "data/sim/bice/ood_variability",
+      "bice_accuracy": 0.8195833333333333,
+      "baseline_accuracy": 0.7341666666666666,
+      "lift": 0.0854166666666667,
+      "bice_drop_from_in_distribution": 0.12916666666666665,
+      "baseline_drop_from_in_distribution": 0.16458333333333341,
+      "bice_macro_f1": 0.820730711962258,
+      "baseline_macro_f1": 0.7314491552065322,
+      "bice_trajectory_rmse_m": {
+        "30s": 116.31655551657117,
+        "60s": 214.29139945459391,
+        "120s": 433.31635997156906
+      },
+      "n_windows": 2400
+    },
+    "geometry": {
+      "dataset": "data/sim/bice/ood_geometry",
+      "bice_accuracy": 0.8733333333333333,
+      "baseline_accuracy": 0.79625,
+      "lift": 0.07708333333333328,
+      "bice_drop_from_in_distribution": 0.07541666666666669,
+      "baseline_drop_from_in_distribution": 0.10250000000000004,
+      "bice_macro_f1": 0.8716926142273673,
+      "baseline_macro_f1": 0.780848855037342,
+      "bice_trajectory_rmse_m": {
+        "30s": 110.28891579808311,
+        "60s": 196.79411741319277,
+        "120s": 347.0865871946317
+      },
+      "n_windows": 2400
+    },
+    "all": {
+      "dataset": "data/sim/bice/ood_all",
+      "bice_accuracy": 0.61,
+      "baseline_accuracy": 0.46416666666666667,
+      "lift": 0.14583333333333331,
+      "bice_drop_from_in_distribution": 0.33875,
+      "baseline_drop_from_in_distribution": 0.4345833333333334,
+      "bice_macro_f1": 0.5458806654628292,
+      "baseline_macro_f1": 0.40472461048946956,
+      "bice_trajectory_rmse_m": {
+        "30s": 143.44738339678915,
+        "60s": 294.4321741407872,
+        "120s": 608.2653896703587
+      },
+      "n_windows": 2400
+    }
+  },
+  "mean_bice_drop": 0.21760416666666665,
+  "mean_baseline_drop": 0.2994791666666667,
+  "robustness_advantage_points": 0.08187500000000003,
+  "verdict": "Temporal structure IS more robust: averaged over the shifts, BICE degrades 0.2176 against the baseline's 0.2995, an advantage of 0.0819 points. Note the absolute levels though -- BOTH degrade heavily, so this is a relative advantage under shift, not robustness.",
+  "inference_wall_clock_s": 11.1
+}

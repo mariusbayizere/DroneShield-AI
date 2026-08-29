@@ -656,6 +656,82 @@ unflattering. Full detail in `docs/phase5_sim.md` section 9.
 **Next up:** Phase 6 (BICE), on hold until the user says continue. It is
 bounded in advance by the 0.9867 ceiling above.
 
+**Phase 6 — BICE (Behavioural Intent Classification): COMPLETE.** Full
+analysis in `docs/phase6_bice.md`. Artifacts: `docs/bice_eval.json`,
+`weights/bice.pt`.
+
+> ### RULE 12 FORMAT -- the ONLY way to quote this
+> **BICE: 0.9487, trivial baseline: 0.8988, lift: +0.0500 points.**
+
+**PREMISE CORRECTION -- do not conflate these two baselines.** Phase 5's
+1.0000 was on FULL 120 s FLIGHT SUMMARIES. BICE works on 30 s WINDOWS, where
+the same trivial baseline scores **0.8988** (per-class F1 .891-.905, so not one
+class collapsing). A third of a flight makes "did it close on the asset" far
+less visible. So BICE had ~10 points of headroom, NOT zero. Both numbers are
+right for their own task:
+  full-flight summary -> 1.0000 | **30 s window -> 0.8988 (use this for BICE)**
+
+**THE RESEARCH QUESTION -- answered YES.** The 8 baseline features are
+per-flight summary statistics that DISCARD temporal order; BICE sees the
+sequence. Same flights, same splits, same shifts:
+
+| shift | BICE | baseline | lift | BICE drop | base drop |
+|---|---|---|---|---|---|
+| noise | 0.6217 | 0.4025 | +0.2192 | +0.3271 | +0.4963 |
+| variability | 0.8196 | 0.7342 | +0.0854 | +0.1292 | +0.1646 |
+| geometry | 0.8733 | 0.7963 | +0.0771 | +0.0754 | +0.1025 |
+| all | 0.6100 | 0.4642 | +0.1458 | +0.3387 | +0.4346 |
+| **mean drop** | | | | **0.2176** | **0.2995** |
+
+Temporal structure degrades LESS: advantage **0.0819** points, winning on every
+shift. Largest advantage is on NOISE (+0.219) -- exactly where Phase 5 found the
+baseline weakest, and mechanistically sensible (a sequence model averages
+evidence over 300 steps; a summary statistic collapsed the sequence first).
+
+**BUT: BOTH DEGRADE HEAVILY.** BICE 0.62 under noise vs 0.25 chance. An 8-point
+advantage over something that fell 30 points is NOT robustness -- it degrades
+less, it does not hold up. And every shift is a shift of OUR OWN generator's
+parameters, so none of it is evidence about real drones.
+
+**Trajectory head (Eq. 7-8) -- the clearest positive result**, and NOT subject
+to the headroom argument. Beats BOTH trivial predictors at every horizon ~2.5x:
+  +30s 91.5m (const-vel 234.3, stays-put 232.7)
+  +60s 153.0m (496.4, 436.1)
+  +120s 305.1m (1078.6, 780.2)
+Scale caveat: 305 m at 120 s is not small against a 200 m protected radius.
+NOTE: "stays put" RMSE = sqrt(mean(||truth||^2)) is the correct scale
+reference; mean distance travelled is a mean of norms and is NOT comparable.
+
+**UNDER-TRAINED.** Val acc by epoch ended on its BEST at epoch 15/15 (0.9556),
+both heads still improving. 0.9487 is a 15-epoch budget, not a ceiling.
+
+**Feature-set deviation from the paper (10-dim, not 18-dim), evidence-driven:**
+radial lengths divided by protected radius (Phase 5: 0.689 -> 0.899 under
+geometry shift). Deliberately NOT radius-scaled, both test-enforced:
+**altitude** (fixed /100 m -- set by airframe/regulations, scaling it by radius
+would CREATE the dependence we're removing) and **speeds** (absolute m/s).
+Velocity over a 1 s baseline, not one 0.1 s step (Phase 5 section 9.3).
+Dropouts FORWARD-FILLED and flagged, never interpolated (interpolation leaks
+future information a sequence model would exploit).
+
+**Data:** `data/sim/bice/` regenerated at **240 s/flight** -- a 30 s window plus
+a 120 s horizon needs >=150 s, and Phase 5's flights are 120 s. 1,000 flights ->
+4,000 windows. **Split BY FLIGHT, never by window** (windows from one flight
+share aircraft, drift signature, behaviour params); 648/152/200 flights ->
+2,592/608/800 windows. Test-enforced. The DURATION shift was dropped from the
+OOD set on purpose: changing flight length changes windows-per-flight, which
+confounds the comparison rather than testing it.
+
+What exists (`src/bice/`): `features.py` (10-dim scale-invariant sequence),
+`dataset.py` (windowing + flight-level split), `model.py` (BiLSTM 128x2 bidir +
+8-head attention + attention pooling, 870,030 params, joint loss with the
+trajectory MSE scaled by 100 m so it cannot swamp cross-entropy).
+Scripts: `train_bice.py`, `eval_bice.py`. Training 50.0 min, 15 epochs.
+
+Tests: 439 passing (+32 BICE).
+
+**Next up:** Phase 7 (GNN-SIM), on hold until the user says continue.
+
 **Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
 detection (F1 0.992); 4-class type classification (0.652) is reported
 honestly as not working, with untried levers listed rather than
