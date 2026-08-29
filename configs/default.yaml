@@ -138,6 +138,12 @@ sim:
   # Per-flight behavioural spread. 0.0 gives a degenerate generator whose
   # classes a trivial 8-feature baseline separates at 0.9967.
   variability: 1.0
+  # Course/altitude drift amplitudes, CALIBRATED against real civilian ADS-B
+  # (600 OpenSky tracks): the uncalibrated simulator flew perfectly straight
+  # and level, 0.000 deg/s heading change vs 0.697 measured. See
+  # docs/benign_validation.json.
+  drift_lateral_mps2: 0.088
+  drift_vertical_mps2: 0.20
   position_noise_m: 2.0
   dropout_rate: 0.05
   seed: 0

@@ -1,0 +1,102 @@
+{
+  "what_is_validated": "The benign/'transit' class is compared against REAL civilian trajectory data (OpenSky Network ADS-B) on scale-free behavioural features.",
+  "what_is_not_validated": "The adversarial classes (surveillance, approach, evasive) remain ENTIRELY SYNTHETIC. No real, labelled adversarial drone incursion dataset exists publicly, so they cannot be grounded at all.",
+  "critical_caveat": "OpenSky carries CREWED AVIATION, not drones. Absolute speed and altitude are not comparable and are reported only to quantify that mismatch. Only heading-change rate, speed coefficient of variation and climb angle are meaningful across vehicle classes.",
+  "real_source": {
+    "provider": "OpenSky Network REST API /states/all",
+    "n_tracks": 600,
+    "n_aircraft_seen": 757,
+    "polls": 54,
+    "bbox": [
+      46.0,
+      6.0,
+      51.0,
+      14.0
+    ],
+    "fetched_at": "2026-08-29T10:26:27"
+  },
+  "simulated_source": {
+    "dataset": "data/sim/trajectories",
+    "class": "transit",
+    "n_trajectories": 250,
+    "scenario": {
+      "protected_radius_m": 200.0,
+      "approach_radius_m": 800.0,
+      "duration_s": 120.0,
+      "sample_rate_hz": 10.0,
+      "wind_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_steps": 1200
+    }
+  },
+  "divergences": {
+    "heading_change_deg_s": {
+      "kl_symmetric": 0.09949717291313323,
+      "kl_sim_given_real": 0.05018686603627998,
+      "kl_real_given_sim": 0.049310306876853255,
+      "n_p": 250,
+      "n_q": 600,
+      "sim_mean": 0.5245481064575672,
+      "real_mean": 0.6966483001248692,
+      "sim_std": 0.8434567195022806,
+      "real_std": 1.0527289393117782,
+      "comparable_across_vehicle_classes": true
+    },
+    "speed_cv": {
+      "kl_symmetric": 2.808911151354798,
+      "kl_sim_given_real": 1.7549957402073986,
+      "kl_real_given_sim": 1.0539154111473998,
+      "n_p": 250,
+      "n_q": 600,
+      "sim_mean": 0.31435658536292593,
+      "real_mean": 0.08582517742364282,
+      "sim_std": 0.34927725883895294,
+      "real_std": 0.11009884207056883,
+      "comparable_across_vehicle_classes": true
+    },
+    "climb_angle_deg": {
+      "kl_symmetric": 0.17704017512785417,
+      "kl_sim_given_real": 0.08964447090809666,
+      "kl_real_given_sim": 0.08739570421975751,
+      "n_p": 250,
+      "n_q": 600,
+      "sim_mean": 1.2615050092886573,
+      "real_mean": 1.3946804859959796,
+      "sim_std": 2.467582203206923,
+      "real_std": 2.230542689814635,
+      "comparable_across_vehicle_classes": true
+    },
+    "speed_mps": {
+      "kl_symmetric": 6.497816860895693,
+      "kl_sim_given_real": 4.087685340977019,
+      "kl_real_given_sim": 2.410131519918674,
+      "n_p": 250,
+      "n_q": 600,
+      "sim_mean": 10.99384670436204,
+      "real_mean": 158.29461074199543,
+      "sim_std": 4.159003260371484,
+      "real_std": 82.34120354893054,
+      "comparable_across_vehicle_classes": false,
+      "why_not": "OpenSky is crewed aviation; the simulator is a small multirotor. This divergence measures the vehicle-class mismatch, NOT simulator fidelity. Reported for transparency."
+    },
+    "altitude_m": {
+      "kl_symmetric": 5.217019355923452,
+      "kl_sim_given_real": 2.8464696597696126,
+      "kl_real_given_sim": 2.3705496961538395,
+      "n_p": 250,
+      "n_q": 600,
+      "sim_mean": 59.350922956227514,
+      "real_mean": 6135.196873016168,
+      "sim_std": 17.02505295626611,
+      "real_std": 4267.531523454442,
+      "comparable_across_vehicle_classes": false,
+      "why_not": "OpenSky is crewed aviation; the simulator is a small multirotor. This divergence measures the vehicle-class mismatch, NOT simulator fidelity. Reported for transparency."
+    }
+  },
+  "worst_comparable_feature": "speed_cv",
+  "worst_comparable_kl": 2.808911151354798,
+  "method": "symmetric KL over 30 shared histogram bins, Laplace smoothed"
+}

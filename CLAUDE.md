@@ -44,6 +44,27 @@ section at the end of every session (rule 10 in the original task spec).
     one, drop it. Set 2026-08-27; the existing history was rewritten on that
     date to remove trailers added before the rule existed.
 
+12. **BICE accuracy is NEVER reported as a standalone number.** Every
+    statement of Phase 6 / BICE performance — in code output, JSON artifacts,
+    README, docs, commit messages, model cards, slides, anywhere — MUST carry
+    three figures together, in this form:
+
+        BICE: <acc>, trivial baseline: <baseline>, lift: <acc - baseline> points
+
+    An 8-feature logistic regression scores **1.0000** on the Phase 5
+    trajectories (chance 0.25) — the intent classes are PERFECTLY separable, so
+    **BICE has zero headroom there** and a learned model can only re-derive
+    those features.
+    **The lift is the result. The raw accuracy is not.** Reporting "BICE
+    achieves 99%" without the baseline beside it is prohibited, because it
+    would let a reader mistake *learned the simulator* for *recognizes real
+    intent* — and those are not the same claim.
+
+    This holds for any dataset BICE is evaluated on: run the baseline on that
+    dataset first (`scripts/trajectory_separability.py`) and quote it. If a
+    future dataset makes the baseline weak, the lift gets large honestly; that
+    is the point.
+
 ## Current phase
 
 > ### REPORTING RULE — acoustic 0.981 must never appear alone
@@ -548,9 +569,9 @@ Phase 6 (the repo structure in README is the source of truth on numbering).
 > ### REPORTING RULE -- Phase 6 BICE must be quoted beside 0.9867
 >
 > **A trivial 8-feature logistic regression classifies these intent archetypes
-> at 0.9867** (chance 0.25). Fixed-parameter generator: 0.9967, with ONE
-> feature (`mean_closing_speed_mps`) at 0.9700. Artifacts:
-> `docs/trajectory_separability.json`, `..._fixed.json`.
+> at 1.0000** (chance 0.25) -- PERFECTLY. Same at variability 0. Artifacts:
+> `docs/trajectory_separability.json`, `..._fixed.json`. (An earlier 0.9867
+> came from a broken feature extractor; see below.)
 >
 > The classes are archetypes SOMEONE WROTE DOWN, so a model trained on them
 > learns to invert this generator. **BICE has ~1.3 accuracy points of headroom
@@ -590,9 +611,47 @@ Dataset: 1,000 flights (250/class), 120 s @ 10 Hz = 1,200 steps, matching
 `data/sim/` is gitignored -- regenerate; the manifest records seed/scenario/
 limits/observation so a set is exactly reproducible.
 
-Tests: 396 passing (+46 Phase 5). Includes a pinned test that the trivial
+Tests: 407 passing (+57 Phase 5). Includes a pinned test that the trivial
 baseline still exceeds 0.90 -- if the generator changes enough to break it, the
 reporting rule above needs revisiting.
+
+
+**VALIDATION STRENGTHENING (2026-08-29).** Two real mitigations; both
+unflattering. Full detail in `docs/phase5_sim.md` section 9.
+
+1. **Benign class IS grounded against real ADS-B.** 600 real civilian tracks
+   from OpenSky (`scripts/fetch_opensky_tracks.py`,
+   `scripts/validate_benign_class.py`, `docs/benign_validation.json`).
+   **VALIDATED: benign/civilian class. NOT VALIDATED: surveillance/approach/
+   evasive -- entirely synthetic, no public labelled adversarial drone dataset
+   exists.** OpenSky is CREWED AVIATION (real 158 m/s @ 6,135 m vs sim 11 m/s
+   @ 59 m), so only scale-free shape is comparable; raw speed/altitude KL is
+   reported as mismatch evidence, never fidelity.
+   Found the simulator flew PERFECTLY: heading change 0.000 deg/s vs 0.697
+   real, climb angle 0.000 vs 1.395. Fixed via `kinematics.flight_drift`
+   (applied to ALL classes -- drift on one class would be a spurious cue).
+   KL 1.685 -> 0.099 and 1.571 -> 0.177. NOTE: matching the MEAN made KL WORSE
+   (1.685 -> 2.615); real flights are heavy-tailed, so per-flight amplitude is
+   lognormal. KL is a distribution comparison.
+   REMAINING DELIBERATE GAP: `speed_cv` 0.314 vs real 0.086, caused ENTIRELY by
+   dwelling transits (0.718 with dwell, 0.017 without). Civilian realism and
+   ambiguity injection pull against each other; dwell stays, gap documented.
+
+2. **OOD robustness does NOT hold.** Train on default generator, test on
+   shifted parameters:
+   variability 0.9137 | duration 0.7075 | geometry 0.6887 | **noise 0.4875** |
+   all 0.2662 (chance 0.25). Perfectly separable in-distribution, near chance
+   when the generator's own parameters move. NOISE is the worst factor and the
+   one most likely to differ in real deployment. Geometry fragility is largely
+   fixable: `--scale-invariant` lifts geometry 0.6887 -> 0.8988. **Phase 6
+   should use scale-invariant features.**
+
+3. **The OOD chase found a REAL BUG in `src/sim/features.py`.** Velocity was a
+   single-step difference, amplifying position noise 10x at 10 Hz. Reported
+   mean speed 36.34 m/s -- ABOVE the 20 m/s airframe limit -- so 2 of 8
+   features were noise in-distribution too. Fixed with a 1 s velocity baseline
+   (mean speed now 8.17 m/s). This RAISED the baseline 0.9867 -> 1.0000, which
+   is why BICE headroom is now zero.
 
 **Next up:** Phase 6 (BICE), on hold until the user says continue. It is
 bounded in advance by the 0.9867 ceiling above.

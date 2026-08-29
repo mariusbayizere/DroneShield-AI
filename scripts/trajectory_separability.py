@@ -42,6 +42,14 @@ def main() -> int:
     parser.add_argument("--test-fraction", type=float, default=0.3)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--epochs", type=int, default=3000)
+    parser.add_argument("--ood-data", default=None,
+                        help="a second dataset generated with DIFFERENT simulator "
+                             "parameters. The baseline is trained on --data and "
+                             "tested on this, to see whether classification "
+                             "depends on exact generator settings.")
+    parser.add_argument("--scale-invariant", action="store_true",
+                        help="divide distance features by the site's protected "
+                             "radius, so they mean the same thing at any site size")
     parser.add_argument("--out", default="docs/trajectory_separability.json")
     args = parser.parse_args()
 
@@ -56,7 +64,9 @@ def main() -> int:
     with np.load(root / "trajectories.npz") as data:
         observed, valid, labels = data["observed"], data["valid"], data["labels"]
 
-    features = feature_matrix(observed, valid, dt)
+    length_scale = (manifest["scenario"]["protected_radius_m"]
+                    if args.scale_invariant else 1.0)
+    features = feature_matrix(observed, valid, dt, length_scale)
     train_idx, test_idx = stratified_split(labels, args.test_fraction, args.seed)
     x_train, mean, std = standardize(features[train_idx])
     x_test, _, _ = standardize(features[test_idx], mean, std)
@@ -96,13 +106,72 @@ def main() -> int:
     )
     print(f"\nBASELINE ACCURACY: {accuracy:.4f}\n{verdict}")
 
+    # --- out-of-distribution check ------------------------------------
+    # Train on one generator setting, test on another. If accuracy collapses,
+    # the classes are separable only at these exact parameters -- a red flag
+    # that any downstream model is fitting the generator's settings rather
+    # than anything about the behaviour they are supposed to represent.
+    ood = None
+    if args.ood_data:
+        ood_root = Path(args.ood_data)
+        ood_manifest = json.loads((ood_root / "manifest.json").read_text())
+        ood_dt = 1.0 / ood_manifest["scenario"]["sample_rate_hz"]
+        with np.load(ood_root / "trajectories.npz") as data:
+            ood_length_scale = (ood_manifest["scenario"]["protected_radius_m"]
+                                if args.scale_invariant else 1.0)
+            ood_features = feature_matrix(data["observed"], data["valid"], ood_dt,
+                                          ood_length_scale)
+            ood_labels = data["labels"]
+        ood_x, _, _ = standardize(ood_features, mean, std)
+        ood_predictions = model.predict(ood_x)
+        ood_report = classification_report(ood_labels.tolist(),
+                                           ood_predictions.tolist(), INTENT_CLASSES)
+        drop = accuracy - ood_report["accuracy"]
+        ood = {
+            "ood_dataset": str(ood_root),
+            "ood_generator_settings": {
+                "scenario": ood_manifest["scenario"],
+                "behavioural_variability": ood_manifest.get(
+                    "behavioural_variability"),
+                "observation_model": ood_manifest["observation_model"],
+            },
+            "trained_on": str(root),
+            "in_distribution_accuracy": accuracy,
+            "ood_accuracy": ood_report["accuracy"],
+            "accuracy_drop": drop,
+            "ood_macro_f1": ood_report["macro"]["f1"],
+            "ood_per_class": ood_report["per_class"],
+            "ood_confusion_matrix": ood_report["confusion_matrix"],
+            "interpretation": (
+                "Accuracy held under a generator-parameter shift: the classes are "
+                "separable by something more robust than the exact settings. This "
+                "is still WITHIN the simulated world and says nothing about real "
+                "drone behaviour."
+                if drop < 0.05 else
+                "Accuracy dropped materially under a generator-parameter shift: "
+                "separability depends substantially on the exact simulator "
+                "settings. Any model trained here is partly fitting those "
+                "settings, and its number should be trusted even less."
+            ),
+        }
+        print(f"\n--- out-of-distribution check ---")
+        print(f"  trained on : {root}")
+        print(f"  tested on  : {ood_root}")
+        print(f"  in-dist accuracy : {accuracy:.4f}")
+        print(f"  OOD accuracy     : {ood_report['accuracy']:.4f}  "
+              f"(drop {drop:+.4f})")
+        print(f"  {ood['interpretation']}")
+
     payload = {
         "validation_status": SIMULATION_NOTICE,
+        "out_of_distribution": ood,
         "purpose": "trivial-baseline separability of the intent archetypes, "
                    "measured BEFORE any model is trained on them",
         "archetype_caveat": manifest["archetype_caveat"],
         "classes": INTENT_CLASSES,
         "features": FEATURE_NAMES,
+        "scale_invariant": bool(args.scale_invariant),
+        "length_scale_m": length_scale,
         "n_trajectories": int(len(labels)),
         "n_train": int(len(train_idx)),
         "n_test": int(len(test_idx)),

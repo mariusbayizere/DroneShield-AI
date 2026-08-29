@@ -14,12 +14,15 @@ marks BICE simulation-only.
 # 1. THE HEADLINE FINDING, AND IT IS A WARNING ABOUT PHASE 6
 
 **A trivial 8-feature logistic regression classifies these archetypes at
-0.9867 accuracy.** Chance is 0.25.
+1.0000 accuracy.** Chance is 0.25. Perfectly.
 
-| generator setting | trivial-baseline accuracy | best single feature |
-|---|---|---|
-| fixed parameters (`--variability 0`) | **0.9967** | `mean_closing_speed_mps` 0.9700 |
-| **realistic behavioural variation (default)** | **0.9867** | `min_distance_m` 0.6067 |
+| generator setting | trivial-baseline accuracy |
+|---|---|
+| fixed parameters (`--variability 0`) | **1.0000** |
+| realistic behavioural variation (default) | **1.0000** |
+
+(An earlier measurement read 0.9867. That was with a broken feature extractor
+— see section 9.3 — and the corrected features are *more* separable, not less.)
 
 Artifacts: `docs/trajectory_separability.json`,
 `docs/trajectory_separability_fixed.json`.
@@ -27,12 +30,14 @@ Artifacts: `docs/trajectory_separability.json`,
 ## What follows from this
 
 The intent classes are archetypes **someone wrote down**. A model trained on
-them learns to invert this generator. With a trivial baseline at 0.9867, a
-learned BICE model has **~1.3 accuracy points of headroom on this dataset**.
+them learns to invert this generator. With a trivial baseline at 1.0000, a
+learned BICE model has **ZERO headroom on this dataset** — it cannot beat eight
+obvious geometric numbers, only match them.
 
 **So a high BICE accuracy would be a statement about this simulator, not about
-intent recognition.** Any Phase 6 number must be quoted beside 0.9867, and the
+intent recognition.** Any Phase 6 number must be quoted beside 1.0000, and the
 gap between them — not the absolute value — is BICE's real contribution. This
+is now **ground rule 12** in CLAUDE.md, so it cannot be quietly dropped. This
 is the Phase 2 discipline (acoustic 0.9812 against a 0.9325 baseline) applied
 *before* the model exists rather than after.
 
@@ -161,3 +166,158 @@ That data limitation is what bounds Phase 6 in advance. The codebase is
 straightforward to extend if such data appears — `INTENT_CLASSES` and the
 controllers are the only things that would change, and the separability probe
 would immediately re-measure the new ceiling.
+
+
+---
+
+# 9. Strengthening the validation (added after the first Phase 5 close-out)
+
+Full validation against real adversarial drone data remains impossible — no
+such public dataset exists. These are the real mitigations that *are*
+achievable, and both produced unflattering results.
+
+## 9.1 The benign class IS grounded against real trajectory data
+
+`scripts/fetch_opensky_tracks.py` -> `scripts/validate_benign_class.py` ->
+`docs/benign_validation.json`.
+
+**600 real civilian flight tracks** were collected from the OpenSky Network
+(ADS-B) over central Europe: 54 polls at 12 s, 757 aircraft seen, 0 failed
+polls. Per-track kinematic features were compared against the simulator's
+benign/`transit` class by symmetric KL over shared histogram bins.
+
+> **VALIDATED: the benign/civilian class is grounded against real trajectory
+> data. NOT VALIDATED: the adversarial classes (surveillance, approach,
+> evasive) remain entirely synthetic — no real, labelled adversarial drone
+> incursion dataset exists publicly.**
+
+### The comparison must be scale-free, and this is not a quibble
+
+**OpenSky carries crewed aviation, not drones.** Measured: real mean speed
+**158.3 m/s** and mean altitude **6,135 m**, against the simulator's 11.0 m/s
+and 59.4 m. Those divergences (symmetric KL 6.50 and 5.22) are reported in the
+artifact as *evidence of the vehicle-class mismatch*, never as fidelity. Only
+scale-free behavioural shape transfers: heading-change rate, speed coefficient
+of variation, and climb angle.
+
+### What it found, and the calibration it forced
+
+The uncalibrated simulator flew **perfectly**:
+
+| feature | before | after calibration | real ADS-B | KL before → after |
+|---|---|---|---|---|
+| `heading_change_deg_s` | **0.000** | 0.525 | 0.697 | 1.685 → **0.099** |
+| `climb_angle_deg` | **0.000** | 1.262 | 1.395 | 1.571 → **0.177** |
+| `speed_cv` | 0.314 | 0.314 | 0.086 | 2.809 → **2.809** |
+
+Zero heading change and zero climb angle: the simulated drones flew arrow
+straight and dead level, which no real aircraft does. That is a defect real
+data caught and nothing else would have.
+
+The fix (`kinematics.flight_drift`) adds smooth course and altitude wander,
+applied to **every** archetype — drift on the benign class alone would hand a
+classifier a spurious cue unrelated to intent.
+
+**Matching the mean was not enough.** A fixed drift amplitude matched the real
+*mean* heading-change rate but made KL *worse* (1.685 → 2.615), because real
+flights are heavy-tailed — most hold course, a few manoeuvre a lot (real std
+1.053 vs 0.453 simulated). Per-flight amplitude is now lognormal, which
+matches the spread and drops KL to 0.099. **KL is a distribution comparison,
+not a mean comparison**, and the intermediate result is recorded because it is
+the instructive part.
+
+### The remaining gap is deliberate, and quantified
+
+`speed_cv` stays 3.6x too high (0.314 vs 0.086) and did not improve. Isolated
+by construction:
+
+| | speed_cv |
+|---|---|
+| simulated transits **without** dwell (n=144) | **0.017** |
+| simulated transits **with** dwell (n=106) | **0.718** |
+| real civilian ADS-B | 0.086 |
+
+The gap is **entirely** the `dwell_fraction` feature — transits that slow to a
+crawl partway through. That was added deliberately to create ambiguity with
+`surveillance`. Real civilian aircraft do not dwell.
+
+This is a genuine, irreducible tension: **making the benign class
+civilian-realistic and injecting class ambiguity pull in opposite
+directions.** The dwell stays, because a dataset with no ambiguity is useless
+for Phase 6, and the divergence is documented rather than removed. If a future
+consumer wants a civilian-realistic benign class, drop the dwell and this gap
+closes to ~0.017.
+
+## 9.2 Out-of-distribution robustness: it does NOT hold
+
+`scripts/trajectory_separability.py --ood-data`. The baseline is trained on
+the default generator and tested on datasets built with **different simulator
+parameters**, one factor at a time, to see whether classification depends on
+the exact settings.
+
+| shifted factor | shift | OOD accuracy | drop from 1.0000 |
+|---|---|---|---|
+| behavioural variability | 1.0 → 1.8 | **0.9137** | −0.086 |
+| duration | 120 s → 60 s | 0.7075 | −0.293 |
+| site geometry | r 200/800 → 320/1200 m | 0.6887 | −0.311 |
+| **observation noise** | 2 m/5% → 6 m/20% | **0.4875** | **−0.513** |
+| all combined | | **0.2662** | **−0.734** (chance is 0.25) |
+
+**This is a red flag and it should be read as one.** In-distribution the
+classes are perfectly separable; shift the generator's parameters and accuracy
+falls toward chance. Separability therefore depends substantially on the exact
+simulator settings, not on something robust even *within* the simulated world
+— let alone outside it.
+
+Two things follow:
+
+* **Noise is the worst single factor**, not geometry. That is the parameter
+  most likely to differ in any real deployment, since it is a property of the
+  tracker rather than the flight.
+* **Geometry fragility is largely fixable.** Normalizing the distance features
+  by the site's protected radius (`--scale-invariant`) lifts the
+  geometry-shift result from 0.6887 to **0.8988**. It does not rescue the
+  combined shift (0.2662 → 0.3650), because noise dominates. Phase 6 should
+  use scale-invariant features; this is a concrete, measured recommendation.
+
+## 9.3 The OOD check found a real defect in the feature extractor
+
+Chasing the noise collapse exposed a bug that was corrupting the
+**in-distribution** numbers too.
+
+Velocity was computed by differencing consecutive samples, which amplifies
+position noise by 1/dt = **10x** at 10 Hz. Measured on the training set
+itself:
+
+| feature | single-step differencing | 1 s baseline | truth |
+|---|---|---|---|
+| `mean_speed_mps` | **36.34** | **8.17** | drones fly 7–19 m/s; airframe limit **20** |
+| `mean_abs_heading_change` | 2.018 rad (~116°) | 0.736 rad | — |
+
+A reported mean speed of 36 m/s is above the aircraft's physical maximum: the
+feature was measuring noise, not motion. Two of the eight features were
+effectively random *in-distribution*, which is why their single-feature
+accuracies sat near chance while the distance features did all the work.
+
+Fixed by estimating velocity over a ~1 s baseline instead of one 0.1 s step.
+Consequences, reported honestly:
+
+* In-distribution baseline accuracy went **up**, 0.9867 → **1.0000**. The
+  corrected features are strictly more informative, so BICE's headroom went
+  from ~1.3 points to **zero**.
+* OOD noise robustness improved but stayed poor: 0.2500 → **0.4875**.
+* The earlier 0.9867 figure is superseded. It is recorded here rather than
+  quietly overwritten, because the correction changes the Phase 6 rule.
+
+## 9.4 What these two checks do and do not establish
+
+**Establish:** the benign class's behavioural shape now matches real civilian
+flight on three scale-free features; the archetypes are perfectly separable
+in-distribution; and that separability is *fragile to the generator's own
+parameters*.
+
+**Do not establish:** anything about real drone behaviour. The OOD check tests
+robustness **within the simulated world only** — passing it would not have
+implied real-world validity, and failing it means the situation is worse than
+that, not different in kind. The adversarial classes remain ungrounded, and
+that cannot change without a real labelled corpus of drone incursions.

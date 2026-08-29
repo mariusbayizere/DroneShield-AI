@@ -52,6 +52,10 @@ def main() -> int:
                         help="per-flight behavioural spread. 0.0 gives the "
                              "degenerate fixed-parameter generator, whose "
                              "classes a trivial baseline separates perfectly")
+    parser.add_argument("--drift-lateral", type=float,
+                        default=float(cfg.sim.drift_lateral_mps2))
+    parser.add_argument("--drift-vertical", type=float,
+                        default=float(cfg.sim.drift_vertical_mps2))
     parser.add_argument("--seed", type=int, default=int(cfg.sim.seed))
     parser.add_argument("--out", default=str(cfg.sim.out_dir))
     args = parser.parse_args()
@@ -78,10 +82,14 @@ def main() -> int:
     started = time.perf_counter()
     trajectories = generate_dataset(args.n_per_class, scenario, limits,
                                     observation, seed=args.seed,
-                                    variability=args.variability)
+                                    variability=args.variability,
+                                    drift_lateral=args.drift_lateral,
+                                    drift_vertical=args.drift_vertical)
     elapsed = time.perf_counter() - started
     out = save_dataset(trajectories, args.out, scenario, limits, observation,
-                       seed=args.seed, variability=args.variability)
+                       seed=args.seed, variability=args.variability,
+                       drift_lateral=args.drift_lateral,
+                       drift_vertical=args.drift_vertical)
 
     print(f"\ngenerated {len(trajectories)} flights in {elapsed:.1f}s "
           f"({elapsed / len(trajectories) * 1000:.1f} ms each)")

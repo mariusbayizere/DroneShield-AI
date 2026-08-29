@@ -125,6 +125,32 @@ def altitude_barrier(position: np.ndarray, velocity: np.ndarray,
                      - float(velocity[2]) * 0.8])
 
 
+def flight_drift(t: float, phases: np.ndarray, heading: np.ndarray,
+                 lateral_amplitude: float, vertical_amplitude: float,
+                 periods: np.ndarray) -> np.ndarray:
+    """Small, smooth course and altitude wander.
+
+    Grounded in real data. Comparing the simulated benign class against real
+    civilian ADS-B tracks (`scripts/validate_benign_class.py`) found the
+    simulator flew *perfectly*: mean heading-change rate 0.000 deg/s against
+    0.697 measured on 600 real flights, and mean climb angle 0.000 deg against
+    1.395. Real aircraft are never that clean -- they drift and correct.
+
+    Two out-of-phase sinusoids per axis give smooth wander rather than white
+    noise (which would integrate away to a straight line). Phases and periods
+    are drawn per flight, so no two flights share a signature.
+
+    Applied to EVERY archetype, not just the benign one: drift is a property of
+    flying, and adding it to one class only would hand a classifier a spurious
+    cue that has nothing to do with intent.
+    """
+    lateral = np.array([-heading[1], heading[0], 0.0])
+    swing = float(np.sin(2 * np.pi * t / periods[0] + phases[0]))
+    climb = float(np.sin(2 * np.pi * t / periods[1] + phases[1]))
+    return lateral * lateral_amplitude * swing + np.array(
+        [0.0, 0.0, vertical_amplitude * climb])
+
+
 def violations(positions: np.ndarray, dt: float, limits: KinematicLimits,
                tolerance: float = 1e-6) -> dict[str, int]:
     """Count physical-limit violations in a finished trajectory.

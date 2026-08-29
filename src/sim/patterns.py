@@ -77,34 +77,42 @@ def sample_params(intent: str, rng: np.random.Generator,
     `variability=0.0` reproduces the degenerate fixed-parameter generator, kept
     so the separability contrast can be measured rather than asserted.
     """
-    def spread(low: float, high: float, default: float) -> float:
+    def spread(low: float, high: float, default: float,
+               minimum: float = 0.0) -> float:
+        """Sample around the midpoint, widened by `variability`.
+
+        Clamped at `minimum`: a variability above 1.0 widens the interval past
+        the nominal bounds, and without the clamp it can go negative -- which
+        crashed generation at variability 1.8 with `scale < 0` from a negative
+        jitter standard deviation. Speeds and radii have no negative meaning.
+        """
         if variability <= 0.0:
             return default
         centre = (low + high) / 2.0
         half = (high - low) / 2.0 * variability
-        return float(rng.uniform(centre - half, centre + half))
+        return float(max(minimum, rng.uniform(centre - half, centre + half)))
 
     if intent == "transit":
         return FlightParams(
-            cruise_speed=spread(7.0, 19.0, 14.0),
+            cruise_speed=spread(7.0, 19.0, 14.0, minimum=2.0),
             dwell_fraction=(1.0 if variability <= 0 else
                             float(rng.choice([1.0, 1.0, 1.0, 0.5, 0.35]))),
         )
     if intent == "surveillance":
         return FlightParams(
-            orbit_radius_scale=spread(1.05, 3.2, 1.5),
-            orbit_speed=spread(2.5, 11.0, 6.0),
+            orbit_radius_scale=spread(1.05, 3.2, 1.5, minimum=1.02),
+            orbit_speed=spread(2.5, 11.0, 6.0, minimum=1.0),
         )
     if intent == "approach":
         return FlightParams(
-            approach_speed=spread(5.0, 19.0, 16.0),
+            approach_speed=spread(5.0, 19.0, 16.0, minimum=2.0),
             abort_fraction=(1.0 if variability <= 0 else
                             float(rng.choice([1.0, 1.0, 0.6, 0.45, 0.3]))),
         )
     if intent == "evasive":
         return FlightParams(
-            jitter=spread(2.5, 9.5, 6.0),
-            recentre_gain=spread(0.05, 0.55, 0.25),
+            jitter=spread(2.5, 9.5, 6.0, minimum=0.5),
+            recentre_gain=spread(0.05, 0.55, 0.25, minimum=0.01),
         )
     raise ValueError(f"unknown intent {intent!r}, expected one of {INTENT_CLASSES}")
 
