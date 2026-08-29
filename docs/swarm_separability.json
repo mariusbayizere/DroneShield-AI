@@ -1,0 +1,96 @@
+{
+  "validation_status": "SIMULATION DATA - not field validated",
+  "archetype_caveat": "Swarm coordination classes are AUTHORED ARCHETYPES, not observed behaviour. No public corpus of real coordinated drone incursions with adjudicated coordination labels exists. A classifier trained on this data learns to invert this generator; its accuracy measures archetype separability, NOT coordination recognition. This is a SECOND layer of invention on top of Phase 5's per-drone archetypes.",
+  "purpose": "trivial-baseline separability of the swarm coordination archetypes, measured BEFORE any GNN is trained",
+  "classes": [
+    "independent",
+    "formation",
+    "encirclement",
+    "sequential"
+  ],
+  "features": [
+    "mean_pairwise_distance",
+    "std_pairwise_distance",
+    "mean_nearest_neighbour",
+    "nn_distance_stability",
+    "mean_speed_mps",
+    "speed_correlation",
+    "heading_alignment",
+    "bearing_spread",
+    "min_distance_to_asset",
+    "closest_drone_dominance",
+    "mean_graph_degree"
+  ],
+  "n_scenarios": 1000,
+  "baseline_accuracy": 0.9933333333333333,
+  "baseline_macro_f1": 0.9933321479374111,
+  "per_class": {
+    "independent": {
+      "precision": 1.0,
+      "recall": 0.9733333333333334,
+      "f1": 0.9864864864864865,
+      "support": 75
+    },
+    "formation": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 75
+    },
+    "encirclement": {
+      "precision": 0.974025974025974,
+      "recall": 1.0,
+      "f1": 0.9868421052631579,
+      "support": 75
+    },
+    "sequential": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 75
+    }
+  },
+  "confusion_matrix": [
+    [
+      73,
+      0,
+      2,
+      0
+    ],
+    [
+      0,
+      75,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      75,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      75
+    ]
+  ],
+  "single_feature_accuracy": {
+    "mean_pairwise_distance": 0.63,
+    "std_pairwise_distance": 0.43,
+    "mean_nearest_neighbour": 0.5866666666666667,
+    "nn_distance_stability": 0.49,
+    "mean_speed_mps": 0.5966666666666667,
+    "speed_correlation": 0.85,
+    "heading_alignment": 0.32666666666666666,
+    "bearing_spread": 0.45,
+    "min_distance_to_asset": 0.5166666666666667,
+    "closest_drone_dominance": 0.5633333333333334,
+    "mean_graph_degree": 0.6133333333333333
+  },
+  "chance_accuracy": 0.25,
+  "out_of_distribution": null,
+  "verdict": "ARCHETYPES ARE TRIVIALLY SEPARABLE. A graph network on this data is mostly re-deriving these 11 features. Any GNN-SIM accuracy MUST be quoted beside this number.",
+  "reporting_rule": "Any GNN-SIM accuracy on this dataset must be reported next to this baseline and the lift between them, per ground rule 12's pattern."
+}

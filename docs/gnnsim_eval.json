@@ -1,0 +1,109 @@
+{
+  "validation_status": "SIMULATION DATA - not field validated",
+  "reporting_rule": "Quote GNN-SIM accuracy ONLY beside the trivial 11-feature baseline and the lift between them.",
+  "research_question": "The baseline scores ~0.99 in-distribution, so GNN-SIM has under a point of headroom. The question is whether graph + temporal structure survives distribution shift better than swarm-level summary statistics.",
+  "checkpoint": "weights/gnnsim.pt",
+  "model_parameters": 3231876,
+  "in_distribution": {
+    "gnn_accuracy": 0.985,
+    "baseline_accuracy": 0.995,
+    "lift": -0.010000000000000009,
+    "gnn_macro_f1": 0.9849959983993597,
+    "baseline_macro_f1": 0.994999499949995,
+    "gnn_per_class": {
+      "independent": {
+        "precision": 1.0,
+        "recall": 0.96,
+        "f1": 0.9795918367346939,
+        "support": 50
+      },
+      "formation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 50
+      },
+      "encirclement": {
+        "precision": 0.9615384615384616,
+        "recall": 1.0,
+        "f1": 0.9803921568627451,
+        "support": 50
+      },
+      "sequential": {
+        "precision": 0.98,
+        "recall": 0.98,
+        "f1": 0.98,
+        "support": 50
+      }
+    },
+    "gnn_confusion_matrix": [
+      [
+        48,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        50,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        50,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        49
+      ]
+    ],
+    "n_test_scenarios": 200
+  },
+  "out_of_distribution": {
+    "jitter": {
+      "dataset": "data/sim/swarms/ood_jitter",
+      "gnn_accuracy": 0.9775,
+      "baseline_accuracy": 0.995,
+      "lift": -0.01749999999999996,
+      "gnn_drop_from_in_distribution": 0.007499999999999951,
+      "baseline_drop_from_in_distribution": 0.0,
+      "n_scenarios": 400
+    },
+    "noise": {
+      "dataset": "data/sim/swarms/ood_noise",
+      "gnn_accuracy": 0.9575,
+      "baseline_accuracy": 0.74,
+      "lift": 0.21750000000000003,
+      "gnn_drop_from_in_distribution": 0.02749999999999997,
+      "baseline_drop_from_in_distribution": 0.255,
+      "n_scenarios": 400
+    },
+    "geometry": {
+      "dataset": "data/sim/swarms/ood_geometry",
+      "gnn_accuracy": 0.7875,
+      "baseline_accuracy": 0.735,
+      "lift": 0.05249999999999999,
+      "gnn_drop_from_in_distribution": 0.1975,
+      "baseline_drop_from_in_distribution": 0.26,
+      "n_scenarios": 400
+    },
+    "all": {
+      "dataset": "data/sim/swarms/ood_all",
+      "gnn_accuracy": 0.7,
+      "baseline_accuracy": 0.685,
+      "lift": 0.014999999999999902,
+      "gnn_drop_from_in_distribution": 0.28500000000000003,
+      "baseline_drop_from_in_distribution": 0.30999999999999994,
+      "n_scenarios": 400
+    }
+  },
+  "mean_gnn_drop": 0.129375,
+  "mean_baseline_drop": 0.20625,
+  "robustness_advantage_points": 0.076875,
+  "verdict": "Graph + temporal structure IS more robust: GNN-SIM degrades 0.1294 against the baseline's 0.2062, advantage 0.0769 points. Check the absolute levels too."
+}

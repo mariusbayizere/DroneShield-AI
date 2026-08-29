@@ -732,6 +732,63 @@ Tests: 439 passing (+32 BICE).
 
 **Next up:** Phase 7 (GNN-SIM), on hold until the user says continue.
 
+**Phase 7 — GNN-SIM (swarm coordination): COMPLETE.** SIMULATION DATA ONLY
+(rule 2). Full analysis in `docs/phase7_gnnsim.md`. Artifacts:
+`docs/gnnsim_eval.json`, `docs/swarm_separability.json`, `weights/gnnsim.pt`.
+
+> ### GNN-SIM LOSES IN-DISTRIBUTION -- report this first
+> **GNN-SIM: 0.9850, trivial baseline: 0.9950, lift: -0.0100 points.**
+> A 3.2M-parameter GAT+LSTM is BEATEN by 11 summary statistics and a logistic
+> regression. Trivial baseline was measured at 0.9933 BEFORE the model existed
+> (`swarm_separability.py`), so there was <0.5 pt of room -- that explains the
+> gap's SIZE, not its SIGN.
+
+| shift | GNN-SIM | baseline | lift |
+|---|---|---|---|
+| jitter 25->60 m | 0.9775 | 0.9950 | **-0.0175** |
+| noise 2->6 m | 0.9575 | 0.7400 | **+0.2175** |
+| geometry 200->320 m | 0.7875 | 0.7350 | +0.0525 |
+| all | 0.7000 | 0.6850 | +0.0150 |
+| **mean drop** | **0.1294** | **0.2062** | adv **0.0769** |
+
+**THE AVERAGE IS ONE SHIFT. Excluding noise, advantage falls 0.0769 -> 0.0267.**
+Never quote 0.0769 without that decomposition. GNN-SIM is WORSE on 2 of 5
+conditions (in-distribution and jitter). Baseline's jitter drop is exactly
+0.0000 -- its features (speed correlation, bearing spread, degree) are
+insensitive to positional sloppiness; the GNN reads geometry directly and is not.
+
+**REPLICATES PHASE 6.** BICE's advantage over its baseline was also largest on
+noise (+0.219 there, +0.218 here), same mechanism: a sequence/graph model
+averages evidence over many timesteps; a summary statistic collapsed the
+sequence before noise could cancel. Two independently built modules, same effect,
+same magnitude -- the closest thing to a replicated finding in this project, and
+the ONLY consistent benefit either learned model has shown.
+
+**Archetypes are a SECOND LAYER OF INVENTION** on Phase 5's per-drone ones.
+`independent` (N unrelated flights) is included deliberately as the null
+hypothesis -- a model that can't separate coordination from coincidence has
+learned nothing.
+
+What exists (`src/gnnsim/`): `swarm.py` (4 archetypes on Phase 5's clamped
+integrator, every drone envelope-verified), `features.py` (11 trivial swarm
+summary features), `dataset.py` (frames subsampled to 1 Hz; all frames of a
+scenario packed into ONE disconnected graph, frame k offset by k*n_drones, no
+cross-frame edges -- identical to per-frame GAT but far faster), `model.py`
+(PyG GATConv per rule 5; mean++max pooling across drones -- max catches the
+`sequential` signature where ONE drone closes).
+Scripts: `generate_swarms.py`, `swarm_separability.py`, `train_gnnsim.py`,
+`eval_gnnsim.py`. Data `data/sim/swarms/` (312 MB, gitignored).
+
+**torch_geometric 2.8.0 installed** -- it IS on the rule-8 pre-approved list.
+
+**Known architectural limitation:** pooling is over a FIXED `n_drones`, so the
+model cannot accept a different swarm size. That is why no drone-count shift
+appears in the OOD table -- it would test a shape mismatch, not robustness.
+
+Tests: 462 passing (+23 GNN-SIM).
+
+**Next up:** Phase 8 (alert engine), on hold until the user says continue.
+
 **Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
 detection (F1 0.992); 4-class type classification (0.652) is reported
 honestly as not working, with untried levers listed rather than

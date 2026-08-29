@@ -27,10 +27,16 @@ pytest = "*"
 # on a clean install.
 matplotlib = "*"
 
-# Phase-specific dependencies are added to their own optional groups as each
-# phase lands, per the project's "ask before installing" rule:
-#   torchaudio, torch_geometric, optuna, ultralytics, pyroomacoustics,
-#   hydra-core, fastapi, uvicorn, streamlit, pyrtlsdr
+# Phase 3 (visual detection, YOLOv8) and Phase 7 (GNN-SIM graph attention).
+# Both are on the rule-8 pre-approved list. Declared because the phase scripts
+# import them at module level and a clean install would otherwise fail.
+ultralytics = "*"
+torch_geometric = ">=2.6"
+
+# Remaining phase-specific dependencies are added as each phase lands, per the
+# project's "ask before installing" rule:
+#   torchaudio, optuna, pyroomacoustics, hydra-core, fastapi, uvicorn,
+#   streamlit, pyrtlsdr
 
 [build-system]
 requires = ["poetry-core>=2.0"]

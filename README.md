@@ -11,7 +11,7 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual) · Phase 4 PIPELINE built (Fusion) · Phases 5–6 COMPLETE (Simulator + BICE)
+## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual) · Phase 4 PIPELINE built (Fusion) · Phases 5–7 COMPLETE (Simulator + BICE + GNN-SIM)
 
 > ### ⚠️ Read before quoting the acoustic 0.981
 >
@@ -529,6 +529,50 @@ act on" are not the same claim.*
 **Under-trained.** Validation accuracy ended on its best epoch (0.956 at epoch
 15 of 15) with both heads still improving — 0.9487 is where a 15-epoch budget
 lands, not a ceiling. Same signature as Phase 3.
+
+### Phase 7 — GNN-SIM, swarm coordination analysis (SIMULATION DATA)
+
+GAT (3 layers, 8 heads) over per-frame drone graphs + LSTM (256), 3.23M
+parameters, on simulated multi-drone scenarios. Full detail in
+[`docs/phase7_gnnsim.md`](docs/phase7_gnnsim.md).
+
+> ### GNN-SIM **loses** to the trivial baseline in-distribution
+>
+> **GNN-SIM: 0.9850, trivial baseline: 0.9950, lift: −0.0100 points.**
+>
+> A 3.2-million-parameter graph attention network is beaten by 11 summary
+> statistics and a logistic regression. Reported first because it is the result.
+> The baseline was measured at 0.9933 **before** the model was built, so there
+> was under half a point of room — but that explains the gap's size, not its
+> sign.
+
+| shift | GNN-SIM | baseline | lift |
+|---|---|---|---|
+| coordination jitter | 0.9775 | 0.9950 | **−0.0175** |
+| observation noise | 0.9575 | 0.7400 | **+0.2175** |
+| site geometry | 0.7875 | 0.7350 | +0.0525 |
+| all combined | 0.7000 | 0.6850 | +0.0150 |
+| **mean drop** | **0.1294** | **0.2062** | advantage **0.0769** |
+
+**But that average is almost entirely one shift.** Excluding observation noise,
+the advantage falls from 7.7 points to **2.7**. The benefit is *specifically*
+noise robustness, not general robustness — and GNN-SIM is **worse than the
+baseline on two of five conditions** (in-distribution and under jitter, where
+the baseline's drop is exactly 0.000 because its features are insensitive to
+positional sloppiness).
+
+**This replicates Phase 6.** BICE's advantage over its own trivial baseline was
+also largest on observation noise (+0.219 there, +0.218 here), with the same
+mechanism: a model reading a sequence can average evidence across timesteps,
+while a summary statistic collapsed the sequence before noise could cancel. Two
+independently built modules showing the same effect at the same magnitude is the
+closest thing to a replicated finding here — and it is the *only* consistent
+benefit either learned model has shown.
+
+Coordination classes are **authored archetypes** — a second layer of invention
+on top of Phase 5's per-drone ones — and `independent` (N unrelated flights) is
+included deliberately as the null hypothesis. Every shift is a shift of our own
+generator's parameters, so none of this is evidence about real swarms.
 
 ## What's actually implemented right now
 

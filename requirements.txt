@@ -12,3 +12,5 @@ torchvision
 mlflow
 pytest
 matplotlib  # figures only (scripts/plot_rf_results.py); approved 2026-08-27
+ultralytics  # Phase 3 visual detection (YOLOv8); pre-approved, rule 8
+torch_geometric>=2.6  # Phase 7 GNN-SIM graph attention; pre-approved, rule 8
