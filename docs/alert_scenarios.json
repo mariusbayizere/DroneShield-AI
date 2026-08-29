@@ -1,0 +1,517 @@
+{
+  "calibration_status": "UNCALIBRATED THRESHOLDS - proposed in the design document, never fitted to an outcome. No fused accuracy exists (see docs/phase4_fusion.md), so no ROC curve exists to pick an operating point from.",
+  "validation_status": "SIMULATION - hand-written score sequences",
+  "warning": "Every score sequence here is hand-written. No sensor produced them. These demonstrate that the band mapping and hysteresis behave as specified; they are NOT evidence that the thresholds are correct, and no evidence for that can exist without a validated fused accuracy.",
+  "scenarios": [
+    {
+      "scenario": "quiet_site",
+      "description": "Nothing there. Low presence throughout.",
+      "checking": "must stay BASELINE -- no alert at all",
+      "coordination_signal": false,
+      "steps": [
+        {
+          "t": 0,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 1,
+          "presence": 0.08,
+          "threat_score": 0.08,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 2,
+          "presence": 0.04,
+          "threat_score": 0.04,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 3,
+          "presence": 0.06,
+          "threat_score": 0.06,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 4,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        }
+      ],
+      "final_level": "BASELINE",
+      "n_transitions": 0
+    },
+    {
+      "scenario": "single_noise_spike",
+      "description": "One spurious high reading in an otherwise quiet site",
+      "checking": "must NOT alert: a single sample is noise, and crying wolf trains an operator to ignore the system",
+      "coordination_signal": false,
+      "steps": [
+        {
+          "t": 0,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 1,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 2,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "CRITICAL",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 3,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 4,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 5,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        }
+      ],
+      "final_level": "BASELINE",
+      "n_transitions": 0
+    },
+    {
+      "scenario": "sustained_approach",
+      "description": "A real inbound: score rises and stays up",
+      "checking": "should escalate through the bands as evidence accumulates",
+      "coordination_signal": false,
+      "steps": [
+        {
+          "t": 0,
+          "presence": 0.1,
+          "threat_score": 0.1,
+          "raw_level": "BASELINE",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 1,
+          "presence": 0.3,
+          "threat_score": 0.3,
+          "raw_level": "ELEVATED",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 2,
+          "presence": 0.55,
+          "threat_score": 0.55,
+          "raw_level": "HIGH",
+          "level": "ELEVATED",
+          "changed": true
+        },
+        {
+          "t": 3,
+          "presence": 0.7,
+          "threat_score": 0.7,
+          "raw_level": "CRITICAL",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 4,
+          "presence": 0.78,
+          "threat_score": 0.78,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": true
+        },
+        {
+          "t": 5,
+          "presence": 0.8,
+          "threat_score": 0.8,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": false
+        }
+      ],
+      "final_level": "CRITICAL",
+      "n_transitions": 2
+    },
+    {
+      "scenario": "boundary_jitter",
+      "description": "Score hovering on the ELEVATED/HIGH boundary",
+      "checking": "must settle at ELEVATED (the conservative floor) and NOT flap",
+      "coordination_signal": false,
+      "steps": [
+        {
+          "t": 0,
+          "presence": 0.44,
+          "threat_score": 0.44,
+          "raw_level": "ELEVATED",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 1,
+          "presence": 0.46,
+          "threat_score": 0.46,
+          "raw_level": "HIGH",
+          "level": "ELEVATED",
+          "changed": true
+        },
+        {
+          "t": 2,
+          "presence": 0.44,
+          "threat_score": 0.44,
+          "raw_level": "ELEVATED",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 3,
+          "presence": 0.46,
+          "threat_score": 0.46,
+          "raw_level": "HIGH",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 4,
+          "presence": 0.44,
+          "threat_score": 0.44,
+          "raw_level": "ELEVATED",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 5,
+          "presence": 0.46,
+          "threat_score": 0.46,
+          "raw_level": "HIGH",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 6,
+          "presence": 0.44,
+          "threat_score": 0.44,
+          "raw_level": "ELEVATED",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 7,
+          "presence": 0.46,
+          "threat_score": 0.46,
+          "raw_level": "HIGH",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 8,
+          "presence": 0.44,
+          "threat_score": 0.44,
+          "raw_level": "ELEVATED",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 9,
+          "presence": 0.46,
+          "threat_score": 0.46,
+          "raw_level": "HIGH",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 10,
+          "presence": 0.44,
+          "threat_score": 0.44,
+          "raw_level": "ELEVATED",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 11,
+          "presence": 0.46,
+          "threat_score": 0.46,
+          "raw_level": "HIGH",
+          "level": "ELEVATED",
+          "changed": false
+        }
+      ],
+      "final_level": "ELEVATED",
+      "n_transitions": 1
+    },
+    {
+      "scenario": "threat_departs",
+      "description": "A CRITICAL event that then leaves",
+      "checking": "must step DOWN one level at a time, slowly -- a premature all-clear is the expensive error",
+      "coordination_signal": false,
+      "steps": [
+        {
+          "t": 0,
+          "presence": 0.8,
+          "threat_score": 0.8,
+          "raw_level": "CRITICAL",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 1,
+          "presence": 0.8,
+          "threat_score": 0.8,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": true
+        },
+        {
+          "t": 2,
+          "presence": 0.8,
+          "threat_score": 0.8,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 3,
+          "presence": 0.8,
+          "threat_score": 0.8,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 4,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 5,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 6,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 7,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 8,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "HIGH",
+          "changed": true
+        },
+        {
+          "t": 9,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "HIGH",
+          "changed": false
+        },
+        {
+          "t": 10,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "HIGH",
+          "changed": false
+        },
+        {
+          "t": 11,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "HIGH",
+          "changed": false
+        },
+        {
+          "t": 12,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "HIGH",
+          "changed": false
+        },
+        {
+          "t": 13,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "ELEVATED",
+          "changed": true
+        },
+        {
+          "t": 14,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 15,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 16,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "ELEVATED",
+          "changed": false
+        },
+        {
+          "t": 17,
+          "presence": 0.05,
+          "threat_score": 0.05,
+          "raw_level": "BASELINE",
+          "level": "ELEVATED",
+          "changed": false
+        }
+      ],
+      "final_level": "ELEVATED",
+      "n_transitions": 3
+    },
+    {
+      "scenario": "coordinated_swarm",
+      "description": "Very high score WITH a coordination signal",
+      "checking": "reaches SWARM_CRITICAL only because a coordination signal was supplied; the alert records that the source is simulation-only",
+      "coordination_signal": true,
+      "steps": [
+        {
+          "t": 0,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "SWARM_CRITICAL",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 1,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "SWARM_CRITICAL",
+          "level": "SWARM_CRITICAL",
+          "changed": true
+        },
+        {
+          "t": 2,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "SWARM_CRITICAL",
+          "level": "SWARM_CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 3,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "SWARM_CRITICAL",
+          "level": "SWARM_CRITICAL",
+          "changed": false
+        }
+      ],
+      "final_level": "SWARM_CRITICAL",
+      "n_transitions": 1
+    },
+    {
+      "scenario": "very_high_no_swarm_signal",
+      "description": "Same scores, NO coordination signal",
+      "checking": "must top out at CRITICAL -- calling one drone 'SWARM_CRITICAL' would claim what is not evidenced",
+      "coordination_signal": false,
+      "steps": [
+        {
+          "t": 0,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "CRITICAL",
+          "level": "BASELINE",
+          "changed": false
+        },
+        {
+          "t": 1,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": true
+        },
+        {
+          "t": 2,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": false
+        },
+        {
+          "t": 3,
+          "presence": 0.92,
+          "threat_score": 0.92,
+          "raw_level": "CRITICAL",
+          "level": "CRITICAL",
+          "changed": false
+        }
+      ],
+      "final_level": "CRITICAL",
+      "n_transitions": 1
+    }
+  ]
+}

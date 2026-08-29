@@ -1,0 +1,17 @@
+{
+  "modality": "alert",
+  "measures": "AlertEngine.observe on an already-fused threat (band mapping + hysteresis + payload construction)",
+  "reps": 5000,
+  "mean_ms": 0.01542,
+  "median_ms": 0.01124,
+  "p90_ms": 0.02821,
+  "p99_ms": 0.0546,
+  "max_ms": 0.12946,
+  "cpu": "Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz",
+  "cpu_count": 4,
+  "load_average_1min": 2.42,
+  "free_ram_gb": 3.45,
+  "measured_at": "2026-08-29T15:41:54",
+  "calibration_status": "UNCALIBRATED THRESHOLDS - proposed in the design document, never fitted to an outcome. No fused accuracy exists (see docs/phase4_fusion.md), so no ROC curve exists to pick an operating point from.",
+  "caveat": "Upper bound, measured on the loaded dev box rather than the i7/16GB target named in the project rules. This is the MARGINAL cost of alerting on an already-fused score; the detection and fusion costs are measured separately."
+}

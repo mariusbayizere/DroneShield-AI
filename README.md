@@ -11,7 +11,7 @@ simulation-based projections for BICE/GNN-SIM. It is now being rebuilt as a
 design doc are treated as *targets to validate*, not established results —
 this README only reports what has actually been built and measured here.
 
-## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual) · Phase 4 PIPELINE built (Fusion) · Phases 5–7 COMPLETE (Simulator + BICE + GNN-SIM)
+## Status: Phases 1–3 COMPLETE (RF + Acoustic + Visual) · Phase 4 PIPELINE built (Fusion) · Phases 5–8 COMPLETE (Simulator + BICE + GNN-SIM + Alerts)
 
 > ### ⚠️ Read before quoting the acoustic 0.981
 >
@@ -585,6 +585,57 @@ Coordination classes are **authored archetypes** — a second layer of invention
 on top of Phase 5's per-drone ones — and `independent` (N unrelated flights) is
 included deliberately as the null hypothesis. Every shift is a shift of our own
 generator's parameters, so none of this is evidence about real swarms.
+
+### Phase 8 — Alert engine (UNCALIBRATED thresholds)
+
+Maps a fused threat score onto five operator alert levels, with hysteresis so
+the level does not flap. Full detail in
+[`docs/phase8_alert.md`](docs/phase8_alert.md).
+
+> ### ⚠️ THE THRESHOLDS ARE NOT CALIBRATED, AND CANNOT BE YET
+>
+> Choosing an alert threshold means picking a point on an ROC curve — trading a
+> false-alarm rate against a miss rate at a known cost. That needs a fused
+> accuracy, and **Phase 4 established there isn't one and cannot be one**. The
+> five bands come from the design document and are carried through faithfully;
+> **nothing has ever fitted them to an outcome.** Every alert carries a
+> `calibration_status` field saying so, and that is test-enforced.
+>
+> What this module *does* deliver: the mapping is correct, the level does not
+> flap, every alert explains itself, and all of it is tested. Those are real
+> properties that do not depend on the thresholds being right.
+
+| level | threat score |
+|---|---|
+| `BASELINE` | < 0.25 |
+| `ELEVATED` | 0.25 – 0.45 |
+| `HIGH` | 0.45 – 0.65 |
+| `CRITICAL` | 0.65 – 0.85 |
+| `SWARM_CRITICAL` | ≥ 0.85, **only with a coordination signal** |
+
+**`SWARM_CRITICAL` requires evidence of a swarm.** The design document names the
+top band that way, which presupposes a swarm determination — so it resolves to
+`CRITICAL` unless a coordination signal is supplied and positive. Any such
+signal comes from GNN-SIM, which is simulation-only, and the alert records that
+provenance rather than hiding it.
+
+**Hysteresis is the substantive contribution.** A bare threshold on a noisy
+score oscillates, and an operator who sees HIGH/ELEVATED/HIGH/ELEVATED learns to
+ignore the system — worse than no alert at all. Escalation needs 2 consecutive
+observations above the level; de-escalation needs 5 and steps down one level at
+a time. The asymmetry is deliberate: a premature all-clear is the more expensive
+error.
+
+**A silent-failure bug this caught.** The first implementation reset the
+escalation counter whenever the raw band changed. On a score oscillating between
+0.44 and 0.46 the level then **never escalated at all** — a consistently raised
+score produced no alert whatsoever. The fix counts observations above the
+current level and escalates to the *lowest* band seen in the run; both that and
+the choice of floor over peak are pinned by regression tests.
+
+**Measured CPU latency: 0.0154 ms mean** (5,000 reps) — the marginal cost of
+alerting on an already-fused score, roughly 6,000× cheaper than the visual
+detector.
 
 ## What's actually implemented right now
 

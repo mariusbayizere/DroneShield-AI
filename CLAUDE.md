@@ -789,6 +789,65 @@ Tests: 462 passing (+23 GNN-SIM).
 
 **Next up:** Phase 8 (alert engine), on hold until the user says continue.
 
+**Phase 8 — Alert Engine: COMPLETE (thresholds UNCALIBRATED).** Full analysis
+in `docs/phase8_alert.md`. Artifacts: `docs/alert_scenarios.json`,
+`docs/alert_latency.json`.
+
+> ### REPORTING RULE -- alert thresholds are NOT calibrated
+> Picking an operating point needs an ROC curve -> needs a fused accuracy ->
+> Phase 4 established there ISN'T one and CANNOT be one. The 5 bands are the
+> design doc's proposal, NEVER fitted to an outcome. Every Alert carries
+> `calibration_status` saying so; test-enforced. Never present the thresholds
+> as tuned or validated.
+
+Bands (`configs/default.yaml` alert.thresholds): BASELINE <0.25 | ELEVATED
+0.25-0.45 | HIGH 0.45-0.65 | CRITICAL 0.65-0.85 | SWARM_CRITICAL >=0.85.
+Boundaries belong to the HIGHER band. `validate_thresholds` REJECTS a
+non-increasing set -- an unreachable alert level is worse than a wrong one
+because nothing surfaces it.
+
+**SWARM_CRITICAL requires a coordination signal.** The design doc's name
+presupposes a swarm determination; labelling one drone's high score
+"SWARM_CRITICAL" would claim what is not evidenced. Top band resolves to
+CRITICAL unless `coordinated_swarm=True`. That signal comes from GNN-SIM =
+simulation-only, so the alert records
+`coordination_source: "GNN-SIM (SIMULATION DATA - not field validated)"`.
+Both directions test-enforced.
+
+**HYSTERESIS is the real contribution** and does NOT depend on calibration.
+Escalate after 2 consecutive observations above the level; de-escalate after 5,
+stepping down ONE level at a time. Asymmetric ON PURPOSE: a premature all-clear
+is the more expensive error.
+
+**SILENT-FAILURE BUG CAUGHT AND FIXED -- do not regress.** The first version
+reset the escalation counter whenever the RAW BAND changed. On a score
+oscillating 0.44/0.46 the level NEVER ESCALATED AT ALL -- a consistently raised
+score produced no alert whatsoever. Fix: count consecutive observations ABOVE
+the current level, escalate to the LOWEST band seen in that run (conservative
+floor, not peak). Regression-tested both ways.
+
+**Measured CPU latency: 0.0154 ms mean / 0.0112 median / 0.0546 p99** (5,000
+reps, load 2.42). Marginal cost of alerting on an ALREADY-FUSED score;
+detection/fusion measured separately (RF 54.4, acoustic 3.87, visual 91.75 ms).
+~6,000x cheaper than the visual detector.
+
+What exists (`src/alert/`): `levels.py` (AlertLevel IntEnum, `band_for`,
+`validate_thresholds`), `engine.py` (AlertEngine + explainable Alert payload
+carrying fusion contributions, present/missing modalities, raw band, whether
+hysteresis held it, thresholds, and both status fields).
+Scripts: `alert_scenarios.py` (7 hand-written sequences), 
+`benchmark_alert_latency.py`.
+
+**Calibration would need, in order:** (1) the synchronized multi-modal capture
+Phase 4 named, including TRUE NEGATIVES; (2) a fused ROC from it; (3) an
+explicit false-alarm-vs-miss cost ratio, which is an OPERATIONAL decision, not
+a technical one. Hysteresis params would want revisiting on the same data.
+
+Tests: 495 passing (+33 alert).
+
+**Next up:** all 8 phases have landed. No phase pending; awaiting user
+direction.
+
 **Phase 1 — RF: COMPLETE.** Deliverable capability is binary presence
 detection (F1 0.992); 4-class type classification (0.652) is reported
 honestly as not working, with untried levers listed rather than
