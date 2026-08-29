@@ -301,6 +301,82 @@ which is a ranking metric; nearly all of those 36k boxes sit far below any
 usable threshold. At the operating threshold of 0.25, precision is **0.937**
 (ultralytics). Quote 0.937, never 0.055.
 
+## 6d. Paper's projected numbers vs. what we actually measured
+
+The original design document (arXiv, Section III.C / Table VI) projected
+figures for the visual module. Those were **design targets, not results.**
+This table sets them beside what this repo measured. **No number on the "real"
+side was adjusted toward the paper's** -- where they disagree, the measured
+value stands and the paper's claim is flagged.
+
+The paper's figures below are as supplied in the project spec; they have not
+been independently re-derived from the publication here.
+
+| quantity | paper's claim | measured here | verdict |
+|---|---|---|---|
+| mAP@0.5, clean | **0.813** [0.801-0.825] | **0.8782** (AP50, test split) | **exceeded** (+0.065, above the stated CI) |
+| mAP@0.5, rain/fog | **0.664** | **not measured** | **unvalidated** -- no weather-stratified eval was run |
+| CPU latency | **67 ms** | **91.75 ms** (2 threads, mean) | **not met** (+24.75 ms, 1.37x slower) |
+| training budget | not stated | 10 epochs, provably under-trained | -- |
+
+### Accuracy: we exceeded the projection, but read the comparison carefully
+
+0.8782 is above the paper's point estimate of 0.813 and above the upper bound
+of its stated interval (0.825). It was also obtained from a deliberately
+under-trained 10-epoch run that ended on its best epoch and was still
+improving (6b), so the gap is if anything understated by our side.
+
+Three caveats keep this from being a clean win:
+
+1. **The comparison may not be like-for-like.** The paper's 0.813 is quoted
+   without a dataset and split that we can verify. Ours is box-level AP50 on
+   DUT Anti-UAV's 2,200-image test split. If the paper's figure came from a
+   different corpus, the two numbers are not directly comparable and the
+   "+0.065" is not meaningful.
+2. **Point estimate vs. interval.** The paper reports [0.801-0.825], implying
+   a variance estimate across runs or folds. We have a single run and **no
+   confidence interval at all** (n=1). We cannot claim statistical
+   superiority, only that our single measurement lands above their range.
+3. **AP50 is not the capability.** DUT's test split contains no drone-free
+   images, so this says nothing about false alarms (4b).
+
+### Latency: we did not meet the projection, and the comparison is confounded
+
+91.75 ms against a claimed 67 ms -- **1.37x slower**. But the two numbers were
+not taken on the same machine, and the paper does not specify one we can match:
+
+* Ours is measured on an **Intel i5-6200U** (2 physical cores, 2015 ultrabook)
+  at **load average ~3 with a browser running** -- explicitly an upper bound,
+  not an idle-machine figure (section 7).
+* The project's stated target hardware is an **i7-class CPU with 16 GB RAM**,
+  which this repo has never had access to. A modern i7 with 4-8 physical cores
+  would plausibly close much or all of a 1.37x gap.
+
+So this is **not** a refutation of the 67 ms claim. The honest statement is:
+**67 ms is unvalidated on any hardware we have measured, and on the hardware
+we do have, the real figure is 91.75 ms.** Re-measuring on the actual i7
+target is the only thing that would settle it -- and it is worth noting the
+paper does not appear to state the CPU its 67 ms was projected for, which is
+itself a gap in the original claim.
+
+### Rain/fog: not measured, therefore not validated
+
+The paper projects degradation to 0.664 under rain/fog. **We ran no
+weather-stratified evaluation, so we can neither confirm nor refute this.**
+DUT does contain day/night/dawn/dusk and varied weather, but the annotations
+carry no weather label that this pipeline reads, so the split cannot be
+stratified without additional labelling work. Reporting our 0.8782 as though
+it addressed the adverse-weather claim would be wrong -- it is a clean-and-
+adverse mixture, unstratified.
+
+### Standing rule
+
+Where the paper and reality disagree, **reality wins and the paper's figure is
+marked unvalidated.** No eval here was tuned toward a projected number
+(ground rule 6). The 67 ms latency claim and the 0.664 rain/fog claim are both
+currently unvalidated by this repo; the 0.813 accuracy projection is the only
+one of the three we have a real measurement against, and we exceeded it.
+
 ## 7. Inference latency (project rule 3)
 
 `scripts/benchmark_visual_latency.py` times the full `VisualDetector.detect`

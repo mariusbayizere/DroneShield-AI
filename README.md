@@ -109,6 +109,32 @@ second-largest mAP50 gain of the whole run and the curve had not flattened, so
 0.8782 is where a 10-epoch CPU budget lands, *not* this architecture's
 ceiling. More epochs is the top untried lever.
 
+#### Paper's projection vs. measured reality
+
+The original design doc (Section III.C / Table VI) projected numbers for this
+module. They were targets, not results. Nothing here was tuned toward them:
+
+| quantity | paper's claim | measured here | verdict |
+|---|---|---|---|
+| mAP@0.5, clean | 0.813 [0.801–0.825] | **0.8782** | **exceeded**, above the stated CI |
+| mAP@0.5, rain/fog | 0.664 | **not measured** | **unvalidated** |
+| CPU latency | 67 ms | **91.75 ms** | **not met** (1.37× slower) |
+
+The accuracy result exceeds the projection *despite* being under-trained — but
+the paper's 0.813 is quoted without a verifiable dataset/split, and we have a
+single run with no confidence interval, so this is one measurement landing
+above their range, not a demonstration of statistical superiority.
+
+The latency shortfall is **confounded by hardware**: ours is an upper bound on
+an i5-6200U (2 cores, 2015) under load ~3, while the project's stated target is
+an i7 with 16 GB that this repo has never had access to. The honest reading is
+that **67 ms is unvalidated on any hardware measured here**, not that it is
+wrong. The rain/fog claim is untested — no weather-stratified eval was run, and
+DUT's annotations carry no weather label this pipeline reads.
+
+Where the paper and reality disagree, reality wins and the paper's figure is
+marked unvalidated (ground rule 6).
+
 > ### ⚠️ DUT has NO drone-free images in val or test
 >
 > Every one of the 2,600 val and 2,200 test images contains at least one

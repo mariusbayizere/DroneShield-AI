@@ -306,6 +306,25 @@ the trivial baseline is a WEAK floor (see below), not strong evidence.
 > That field is NOT the model's precision. At the conf 0.25 operating point
 > precision is **0.937**. Quote 0.937, never 0.055.
 
+**PAPER vs. REALITY (visual).** Design-doc Sec III.C / Table VI projected
+mAP@0.5 0.813 [0.801-0.825] clean, 0.664 rain/fog, 67 ms CPU. Measured:
+
+| | paper | real | verdict |
+|---|---|---|---|
+| mAP@0.5 clean | 0.813 | **0.8782** | exceeded, above the CI |
+| mAP@0.5 rain/fog | 0.664 | not measured | **unvalidated** |
+| CPU latency | 67 ms | **91.75 ms** | not met, 1.37x slower |
+
+Nothing was tuned toward the paper (rule 6). Caveats that must travel with
+this table: the paper's 0.813 has no dataset/split we can verify, so it may
+not be like-for-like; we have n=1 and NO confidence interval, so "above their
+CI" is not statistical superiority. The latency gap is confounded -- ours is
+an upper bound on an i5-6200U (2 cores) at load ~3, the stated target is an
+i7/16GB we have never had. Correct statement: **67 ms is unvalidated on any
+hardware measured here**, not "the paper is wrong". Rain/fog is untested; DUT
+carries no weather label this pipeline reads, so no stratified eval exists.
+Full analysis in `docs/phase3_visual.md` section 6d.
+
 **UNDER-TRAINED, demonstrably.** Val mAP50 by epoch: .585 .664 .635 .703 .707
 .772 .783 .787 .796 **.816**. The run ended on its BEST epoch, epoch 10 gave
 the second-largest mAP50 gain (+2.0) and the largest mAP50-95 gain (+3.2), and
